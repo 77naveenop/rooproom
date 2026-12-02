@@ -25,16 +25,17 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-3xl border border-espresso/10 bg-white/90 p-8 shadow-card">
+    <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
+      <div className="rounded-3xl border border-espresso/10 bg-white/90 p-6 shadow-card sm:p-8">
         <p className="text-center text-xs uppercase tracking-[0.2em] text-terracotta">Welcome Back</p>
-        <h1 className="mt-1 text-center font-serif text-4xl font-medium">Sign In</h1>
+        <h1 className="mt-1 text-center font-serif text-3xl font-medium sm:text-4xl">Sign In</h1>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label className="text-xs font-medium">Email or Mobile</label>
             <input
               required
+              autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               className="input-boutique mt-1"
@@ -46,6 +47,7 @@ export function LoginPage() {
             <input
               required
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="input-boutique mt-1"
@@ -56,42 +58,6 @@ export function LoginPage() {
             {loading ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
-
-        <div className="mt-6 rounded-2xl bg-sand/55 p-4 text-xs text-espresso/80">
-          <p className="font-semibold text-espresso">Quick Demo Credentials</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier('owner@rooproom.com');
-                setPassword('RooproomAdmin@2026');
-              }}
-              className="rounded-full border border-espresso/20 bg-white px-3 py-1 hover:bg-espresso hover:text-ivory"
-            >
-              Fill Founder Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier('meera@example.com');
-                setPassword('RooproomUser@2026');
-              }}
-              className="rounded-full border border-espresso/20 bg-white px-3 py-1 hover:bg-espresso hover:text-ivory"
-            >
-              Fill Customer
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIdentifier('kavya.creator@example.com');
-                setPassword('RooproomUser@2026');
-              }}
-              className="rounded-full border border-espresso/20 bg-white px-3 py-1 hover:bg-espresso hover:text-ivory"
-            >
-              Fill Creator
-            </button>
-          </div>
-        </div>
 
         <p className="mt-6 text-center text-sm text-espresso/75">
           New to ROOPROOM?{' '}
@@ -131,10 +97,10 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16">
-      <div className="rounded-3xl border border-espresso/10 bg-white/90 p-8 shadow-card">
+    <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
+      <div className="rounded-3xl border border-espresso/10 bg-white/90 p-6 shadow-card sm:p-8">
         <p className="text-center text-xs uppercase tracking-[0.2em] text-terracotta">Join ROOPROOM</p>
-        <h1 className="mt-1 text-center font-serif text-4xl font-medium">Create Account</h1>
+        <h1 className="mt-1 text-center font-serif text-3xl font-medium sm:text-4xl">Create Account</h1>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>

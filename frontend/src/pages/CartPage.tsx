@@ -35,14 +35,14 @@ export function CartPage() {
       <h1 className="font-serif text-4xl font-medium">Shopping Bag</h1>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-8">
+        <div className="min-w-0 space-y-4 lg:col-span-8">
           {cart.items.map((item) => (
-            <div key={item.id} className="flex gap-5 rounded-2xl border border-espresso/10 bg-white/85 p-4">
-              <img src={item.imageUrl} alt={item.name} className="h-28 w-24 rounded-xl object-cover bg-sand/40" />
-              <div className="flex flex-1 flex-col justify-between">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <Link to={`/products/${item.slug}`} className="font-serif text-2xl font-medium hover:text-terracotta">
+            <div key={item.id} className="flex gap-3.5 rounded-2xl border border-espresso/10 bg-white/85 p-3.5 sm:gap-5 sm:p-4">
+              <img src={item.imageUrl} alt={item.name} className="h-24 w-20 shrink-0 rounded-xl bg-sand/40 object-cover sm:h-28 sm:w-24" />
+              <div className="flex min-w-0 flex-1 flex-col justify-between">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <Link to={`/products/${item.slug}`} className="block truncate font-serif text-xl font-medium hover:text-terracotta sm:text-2xl">
                       {item.name}
                     </Link>
                     {item.variantTitle ? <p className="text-xs text-espresso/65">{item.variantTitle} • SKU: {item.sku}</p> : null}

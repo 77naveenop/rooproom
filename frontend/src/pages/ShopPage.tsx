@@ -194,9 +194,9 @@ export function ShopPage() {
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
-        <aside className="hidden lg:col-span-3 lg:block">{FilterPanel}</aside>
+        <aside className="hidden min-w-0 lg:col-span-3 lg:block">{FilterPanel}</aside>
 
-        <div className="lg:col-span-9">
+        <div className="min-w-0 lg:col-span-9">
           {isLoading ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {[1, 2, 3, 4, 5, 6].map((i) => (

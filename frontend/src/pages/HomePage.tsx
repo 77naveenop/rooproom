@@ -48,28 +48,28 @@ export function HomePage() {
     <div>
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-sand/50">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:px-8 lg:py-20">
-          <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-ivory px-4 py-1.5 text-xs font-medium uppercase tracking-[0.18em] text-terracotta">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 sm:gap-10 sm:px-6 sm:py-12 lg:grid-cols-12 lg:px-8 lg:py-20">
+          <div className="min-w-0 lg:col-span-6">
+            <span className="inline-flex items-center gap-2 rounded-full border border-gold/60 bg-ivory px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-terracotta sm:text-xs">
               <Sparkles className="h-3.5 w-3.5 text-gold" />
               Make Room for Style
             </span>
-            <h1 className="mt-5 font-serif text-5xl font-medium leading-[1.06] text-espresso sm:text-6xl">
+            <h1 className="mt-4 font-serif text-4xl font-medium leading-[1.08] text-espresso sm:mt-5 sm:text-5xl lg:text-6xl">
               Style that feels <span className="italic text-terracotta">like you.</span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-espresso/80 sm:text-lg">
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-espresso/80 sm:mt-5 sm:text-lg">
               Aesthetic women's hair accessories blending timeless Indian textiles, luminous pearls, and warm contemporary silhouettes designed for everyday grace and festive celebrations.
             </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Link to="/shop" className="btn-primary">
+            <div className="mt-6 flex flex-wrap gap-3 sm:mt-8 sm:gap-4">
+              <Link to="/shop" className="btn-primary w-full sm:w-auto">
                 Shop Now
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link to="/customise" className="btn-secondary">
+              <Link to="/customise" className="btn-secondary w-full sm:w-auto">
                 Explore Customisation
               </Link>
             </div>
-            <div className="mt-8 flex flex-wrap items-center gap-6 text-xs uppercase tracking-[0.14em] text-espresso/65">
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-[11px] uppercase tracking-[0.12em] text-espresso/65 sm:mt-8 sm:gap-6 sm:text-xs">
               <span>Hand-Finished Craft</span>
               <span>•</span>
               <span>Gentle on Hair</span>
@@ -78,7 +78,7 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <div className="relative overflow-hidden rounded-3xl border border-espresso/10 bg-white shadow-soft">
               <img
                 src="/images/hero-rooproom.jpg"
@@ -182,10 +182,10 @@ export function HomePage() {
 
       {/* Customise Your Style Promotional Banner */}
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-8 overflow-hidden rounded-3xl border border-gold/40 bg-espresso p-8 text-ivory sm:p-12 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        <div className="grid items-center gap-6 overflow-hidden rounded-3xl border border-gold/40 bg-espresso p-6 text-ivory sm:gap-8 sm:p-12 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-7">
             <p className="text-xs uppercase tracking-[0.22em] text-gold">Bespoke Studio</p>
-            <h2 className="mt-2 font-serif text-4xl font-medium leading-tight sm:text-5xl">
+            <h2 className="mt-2 font-serif text-3xl font-medium leading-tight sm:text-5xl">
               Customise Your Style with ROOPROOM
             </h2>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-ivory/80 sm:text-base">
@@ -194,19 +194,19 @@ export function HomePage() {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to="/customise"
-                className="inline-flex items-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-medium text-espresso transition hover:bg-rose"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold px-6 py-3 text-sm font-medium text-espresso transition hover:bg-rose sm:w-auto"
               >
                 Start Customising <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 to="/customise?mode=request"
-                className="inline-flex items-center gap-2 rounded-full border border-ivory/30 px-6 py-3 text-sm font-medium text-ivory transition hover:bg-ivory/10"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-ivory/30 px-6 py-3 text-sm font-medium text-ivory transition hover:bg-ivory/10 sm:w-auto"
               >
                 Request Wedding / Bulk Quote
               </Link>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3 lg:col-span-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-5">
             {['Matching Bridal Sets', 'Custom Fabric Swatches', 'Handwritten Gift Notes', 'Event Bulk Favours'].map((item) => (
               <div key={item} className="rounded-2xl border border-ivory/15 bg-white/5 p-4">
                 <CheckCircle2 className="h-4 w-4 text-gold" />

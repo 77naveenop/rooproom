@@ -3,11 +3,14 @@
 @tailwind utilities;
 
 @layer base {
-  html {
+  html,
+  body {
     scroll-behavior: smooth;
     font-family: 'DM Sans', system-ui, sans-serif;
     background-color: #F8F5F0;
     color: #352D2B;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   h1, h2, h3, .font-editorial {
@@ -28,5 +31,5 @@
 }
 
 .input-boutique {
-  @apply w-full rounded-xl border border-espresso/20 bg-white px-4 py-2.5 text-sm text-espresso placeholder:text-espresso/45 focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta;
+  @apply w-full min-w-0 rounded-xl border border-espresso/20 bg-white px-4 py-2.5 text-sm text-espresso placeholder:text-espresso/45 focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta;
 }

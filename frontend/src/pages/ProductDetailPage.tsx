@@ -105,9 +105,9 @@ export function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="grid gap-10 lg:grid-cols-12">
+      <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         {/* Image Gallery */}
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <div className="overflow-hidden rounded-3xl border border-espresso/10 bg-white shadow-card">
             <img
               src={product.images[0]?.url || '/images/placeholder.svg'}
@@ -118,7 +118,7 @@ export function ProductDetailPage() {
         </div>
 
         {/* Product Info */}
-        <div className="lg:col-span-6">
+        <div className="min-w-0 lg:col-span-6">
           <div className="flex flex-wrap items-center gap-2">
             {product.category ? (
               <span className="text-xs uppercase tracking-[0.2em] text-terracotta">

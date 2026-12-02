@@ -66,3 +66,18 @@ authRouter.get(
     res.json({ user });
   })
 );
+
+authRouter.post(
+  '/change-password',
+  requireAuth,
+  validateBody(
+    z.object({
+      currentPassword: z.string().min(1),
+      newPassword: z.string().min(8).max(128),
+    })
+  ),
+  asyncHandler(async (req, res) => {
+    await authService.changePassword(req.user!.id, req.body.currentPassword, req.body.newPassword);
+    res.json({ ok: true, message: 'Password updated successfully' });
+  })
+);

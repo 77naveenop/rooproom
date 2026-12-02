@@ -19,6 +19,8 @@ export function AccountPage() {
     postalCode: '',
   });
   const [quoteActionMsg, setQuoteActionMsg] = useState<string | null>(null);
+  const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
 
   const { data: ordersData, refetch: refetchOrders } = useQuery<{ orders: any[] }>({
     queryKey: ['account-orders'],
@@ -124,6 +126,7 @@ export function AccountPage() {
           ['wishlist', 'Wishlist'],
           ['addresses', 'Saved Addresses'],
           ['coupons', 'Available Coupons'],
+          ['security', 'Security / Password'],
         ].map(([id, label]) => (
           <button
             key={id}
@@ -276,6 +279,53 @@ export function AccountPage() {
               </div>
             ))}
           </div>
+        ) : null}
+
+        {tab === 'security' ? (
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPwMsg(null);
+              try {
+                const res = await apiFetch<{ message: string }>('/auth/change-password', {
+                  method: 'POST',
+                  body: JSON.stringify(pwForm),
+                });
+                setPwForm({ currentPassword: '', newPassword: '' });
+                setPwMsg(res.message);
+              } catch (err: any) {
+                setPwMsg(err.message);
+              }
+            }}
+            className="max-w-md space-y-4 rounded-2xl border border-espresso/10 bg-white p-6"
+          >
+            <h3 className="font-serif text-2xl">Change Account Password</h3>
+            <div>
+              <label className="text-xs font-medium">Current Password</label>
+              <input
+                required
+                type="password"
+                value={pwForm.currentPassword}
+                onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                className="input-boutique mt-1"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-medium">New Password (min 8 characters)</label>
+              <input
+                required
+                minLength={8}
+                type="password"
+                value={pwForm.newPassword}
+                onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                className="input-boutique mt-1"
+              />
+            </div>
+            {pwMsg ? <p className="text-xs text-terracotta">{pwMsg}</p> : null}
+            <button type="submit" className="btn-primary w-full">
+              Update Password
+            </button>
+          </form>
         ) : null}
       </div>
     </div>

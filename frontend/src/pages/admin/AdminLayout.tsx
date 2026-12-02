@@ -125,7 +125,7 @@ export function AdminLayout() {
         </div>
       ) : null}
 
-      <div className="flex flex-1 flex-col overflow-x-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden">
         <header className="flex items-center justify-between border-b border-espresso/10 bg-white/80 px-4 py-3 lg:px-8">
           <div className="flex items-center gap-3">
             <button onClick={() => setSidebarOpen(true)} className="rounded-lg p-1.5 hover:bg-sand lg:hidden">

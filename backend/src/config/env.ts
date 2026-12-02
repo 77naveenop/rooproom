@@ -16,6 +16,8 @@ export const env = {
   razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
   razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || '',
   razorpayWebhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || 'rooproom_dev_webhook_secret',
-  uploadDir: path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),
+  uploadDir: process.env.VERCEL
+    ? '/tmp/rooproom-uploads'
+    : path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),
   redisUrl: process.env.REDIS_URL || '',
 };

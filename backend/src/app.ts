@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { env } from './config/env';
+import { prisma } from './config/prisma';
 import { errorHandler } from './common/middleware/errorHandler';
 import { authRouter } from './modules/auth/auth.routes';
 import { catalogueRouter } from './modules/catalogue/catalogue.routes';
@@ -61,8 +62,21 @@ export function createApp() {
 
   app.use('/uploads', express.static(env.uploadDir));
 
-  app.get('/api/v1/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'rooproom-backend', paymentMode: env.paymentMode });
+  app.get('/api/v1/health', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ status: 'ok', service: 'rooproom-backend', paymentMode: env.paymentMode, db: 'connected' });
+    } catch (err: any) {
+      res.status(500).json({
+        status: 'degraded',
+        service: 'rooproom-backend',
+        paymentMode: env.paymentMode,
+        db: 'error',
+        errorName: err?.name || 'Error',
+        errorCode: err?.code || null,
+        errorMessage: err?.message?.split('\n')[0]?.slice(0, 160) || 'DB connection failed',
+      });
+    }
   });
 
   app.use('/api/v1/auth', authRouter);

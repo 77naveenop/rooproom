@@ -1,11 +1,9 @@
 generator client {
-  provider   = "prisma-client-js"
-  engineType = "binary"
+  provider = "prisma-client-js"
 }
 
 generator backendClient {
   provider      = "prisma-client-js"
-  engineType    = "binary"
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
   output        = "../../backend/node_modules/.prisma/client"
 }

@@ -1,0 +1,314 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { apiFetch, formatINR } from '../../lib/api';
+
+export function AdminProductsPage() {
+  const { data, refetch } = useQuery<{ products: any[] }>({
+    queryKey: ['admin-products'],
+    queryFn: () => apiFetch('/admin/products'),
+  });
+  const { data: catData } = useQuery<{ categories: any[] }>({
+    queryKey: ['admin-categories'],
+    queryFn: () => apiFetch('/admin/categories'),
+  });
+
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState({
+    sku: '',
+    name: '',
+    slug: '',
+    shortDescription: '',
+    description: '',
+    materialCare: '',
+    categoryId: '',
+    baseCostPrice: '100',
+    sellingPrice: '299',
+    compareAtPrice: '399',
+    weightGrams: '45',
+    initialStock: '25',
+    imageUrl: '/images/placeholder.svg',
+    isNewArrival: true,
+    isBestSeller: false,
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm({
+      sku: `RR-NEW-${Math.floor(100 + Math.random() * 899)}`,
+      name: '',
+      slug: '',
+      shortDescription: '',
+      description: '',
+      materialCare: '',
+      categoryId: catData?.categories[0]?.id || '',
+      baseCostPrice: '100',
+      sellingPrice: '299',
+      compareAtPrice: '399',
+      weightGrams: '45',
+      initialStock: '25',
+      imageUrl: '/images/placeholder.svg',
+      isNewArrival: true,
+      isBestSeller: false,
+    });
+    setShowForm(true);
+  };
+
+  const openEdit = (p: any) => {
+    setEditing(p);
+    setForm({
+      sku: p.sku,
+      name: p.name,
+      slug: p.slug,
+      shortDescription: p.shortDescription || '',
+      description: p.description,
+      materialCare: p.materialCare || '',
+      categoryId: p.categoryId,
+      baseCostPrice: String(p.baseCostPrice),
+      sellingPrice: String(p.sellingPrice),
+      compareAtPrice: String(p.compareAtPrice || ''),
+      weightGrams: String(p.weightGrams || 45),
+      initialStock: '0',
+      imageUrl: p.images?.[0]?.url || '/images/placeholder.svg',
+      isNewArrival: p.isNewArrival,
+      isBestSeller: p.isBestSeller,
+    });
+    setShowForm(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = {
+      ...form,
+      slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+      compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
+    };
+    if (editing) {
+      await apiFetch(`/admin/products/${editing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+    } else {
+      await apiFetch('/admin/products', { method: 'POST', body: JSON.stringify(payload) });
+    }
+    setShowForm(false);
+    refetch();
+  };
+
+  const handleArchive = async (id: string) => {
+    await apiFetch(`/admin/products/${id}/archive`, { method: 'POST' });
+    refetch();
+  };
+
+  const handleToggleStatus = async (p: any) => {
+    const next = p.status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE';
+    await apiFetch(`/admin/products/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
+    refetch();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-serif text-3xl font-medium">Products Catalogue</h1>
+          <p className="text-xs text-espresso/65">Edit prices, descriptions, SKUs, publish state, or archive historical products.</p>
+        </div>
+        <button onClick={openCreate} className="btn-primary py-2">Add Product</button>
+      </div>
+
+      {showForm ? (
+        <form onSubmit={handleSave} className="grid gap-4 rounded-2xl border border-espresso/15 bg-white p-6 sm:grid-cols-2">
+          <h2 className="font-serif text-2xl sm:col-span-2">{editing ? `Edit ${editing.name}` : 'Create Product'}</h2>
+          <input required placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="input-boutique" />
+          <input required placeholder="Product Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input-boutique" />
+          <input placeholder="URL Slug (auto if blank)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className="input-boutique" />
+          <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="input-boutique">
+            {catData?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <input required type="number" placeholder="Cost Price" value={form.baseCostPrice} onChange={(e) => setForm({ ...form, baseCostPrice: e.target.value })} className="input-boutique" />
+          <input required type="number" placeholder="Selling Price" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} className="input-boutique" />
+          <input type="number" placeholder="Compare-at / MRP" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} className="input-boutique" />
+          {!editing ? (
+            <input type="number" placeholder="Initial Stock" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} className="input-boutique" />
+          ) : null}
+          <input placeholder="Image URL" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="input-boutique sm:col-span-2" />
+          <textarea required placeholder="Product Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-boutique sm:col-span-2" rows={3} />
+          <div className="flex gap-4 sm:col-span-2">
+            <button type="submit" className="btn-primary py-2">Save Product</button>
+            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary py-2">Cancel</button>
+          </div>
+        </form>
+      ) : null}
+
+      <div className="overflow-x-auto rounded-2xl border border-espresso/10 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-espresso/10 bg-sand/40 text-xs uppercase text-espresso/65">
+            <tr>
+              <th className="p-3.5">Product</th>
+              <th className="p-3.5">SKU</th>
+              <th className="p-3.5">Category</th>
+              <th className="p-3.5">Cost / Price</th>
+              <th className="p-3.5">Stock</th>
+              <th className="p-3.5">Status</th>
+              <th className="p-3.5">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data?.products.map((p) => {
+              const totalStock = (p.inventory || []).reduce((s: number, i: any) => s + i.availableQty, 0);
+              return (
+                <tr key={p.id} className="border-b border-espresso/5">
+                  <td className="p-3.5">
+                    <p className="font-medium">{p.name}</p>
+                    {p.isSampleData ? <span className="text-[10px] text-terracotta">Sample Data</span> : null}
+                  </td>
+                  <td className="p-3.5 font-mono text-xs">{p.sku}</td>
+                  <td className="p-3.5">{p.category?.name}</td>
+                  <td className="p-3.5">{formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong></td>
+                  <td className="p-3.5">{totalStock}</td>
+                  <td className="p-3.5">
+                    <button onClick={() => handleToggleStatus(p)} className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium">
+                      {p.status}
+                    </button>
+                  </td>
+                  <td className="p-3.5 space-x-2 text-xs">
+                    <button onClick={() => openEdit(p)} className="text-terracotta underline">Edit</button>
+                    {p.status !== 'ARCHIVED' ? (
+                      <button onClick={() => handleArchive(p.id)} className="text-espresso/60 underline">Archive</button>
+                    ) : null}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function AdminCategoriesPage() {
+  const { data, refetch } = useQuery<{ categories: any[] }>({
+    queryKey: ['admin-categories'],
+    queryFn: () => apiFetch('/admin/categories'),
+  });
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/admin/categories', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        description,
+      }),
+    });
+    setName('');
+    setDescription('');
+    refetch();
+  };
+
+  return (
+    <div className="space-y-6">
+      <h1 className="font-serif text-3xl font-medium">Categories</h1>
+      <form onSubmit={handleCreate} className="flex flex-wrap gap-3 rounded-2xl border border-espresso/10 bg-white p-5">
+        <input required placeholder="Category Name" value={name} onChange={(e) => setName(e.target.value)} className="input-boutique sm:w-56" />
+        <input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="input-boutique flex-1" />
+        <button type="submit" className="btn-primary py-2">Add Category</button>
+      </form>
+      <div className="grid gap-4 sm:grid-cols-3">
+        {data?.categories.map((c) => (
+          <div key={c.id} className="rounded-2xl border border-espresso/10 bg-white p-5">
+            <h3 className="font-serif text-2xl">{c.name}</h3>
+            <p className="text-xs text-terracotta">/{c.slug} • {c._count?.products || 0} products</p>
+            <p className="mt-2 text-xs text-espresso/75">{c.description}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function AdminInventoryPage() {
+  const { data, refetch } = useQuery<{ items: any[]; locations: any[]; movements: any[] }>({
+    queryKey: ['admin-inventory'],
+    queryFn: () => apiFetch('/admin/inventory'),
+  });
+  const [adjusting, setAdjusting] = useState<string | null>(null);
+  const [delta, setDelta] = useState('10');
+  const [note, setNote] = useState('Studio restock');
+
+  const handleAdjust = async (inventoryId: string, type: 'RESTOCK' | 'DAMAGE' | 'ADJUSTMENT') => {
+    await apiFetch('/admin/inventory/adjust', {
+      method: 'POST',
+      body: JSON.stringify({ inventoryId, type, quantityDelta: Number(delta), note }),
+    });
+    setAdjusting(null);
+    refetch();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-serif text-3xl font-medium">Centralised Inventory</h1>
+        <p className="text-xs text-espresso/65">Single source of truth across ROOPROOM Website and all omnichannel marketplaces.</p>
+      </div>
+
+      <div className="overflow-x-auto rounded-2xl border border-espresso/10 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-espresso/10 bg-sand/40 text-xs uppercase text-espresso/65">
+            <tr>
+              <th className="p-3.5">SKU</th>
+              <th className="p-3.5">Product / Variant</th>
+              <th className="p-3.5">Location</th>
+              <th className="p-3.5">Available</th>
+              <th className="p-3.5">Reserved</th>
+              <th className="p-3.5">Reorder</th>
+              <th className="p-3.5">Adjust</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data?.items.map((inv) => (
+              <tr key={inv.id} className="border-b border-espresso/5">
+                <td className="p-3.5 font-mono text-xs">{inv.variant?.sku || inv.product.sku}</td>
+                <td className="p-3.5">
+                  {inv.product.name} {inv.variant ? `(${inv.variant.title})` : ''}
+                </td>
+                <td className="p-3.5 text-xs">{inv.location.code}</td>
+                <td className={`p-3.5 font-semibold ${inv.availableQty <= inv.reorderLevel ? 'text-red-700' : ''}`}>
+                  {inv.availableQty}
+                </td>
+                <td className="p-3.5">{inv.reservedQty}</td>
+                <td className="p-3.5">{inv.reorderLevel}</td>
+                <td className="p-3.5">
+                  {adjusting === inv.id ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      <input type="number" value={delta} onChange={(e) => setDelta(e.target.value)} className="input-boutique w-20 py-1 text-xs" />
+                      <input value={note} onChange={(e) => setNote(e.target.value)} className="input-boutique w-32 py-1 text-xs" />
+                      <button onClick={() => handleAdjust(inv.id, 'RESTOCK')} className="rounded bg-espresso px-2 py-1 text-xs text-ivory">Apply</button>
+                    </div>
+                  ) : (
+                    <button onClick={() => setAdjusting(inv.id)} className="text-xs text-terracotta underline">Adjust Stock</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="rounded-2xl border border-espresso/10 bg-white p-5">
+        <h2 className="font-serif text-2xl font-medium">Recent Stock Movements</h2>
+        <div className="mt-3 space-y-2 text-xs">
+          {data?.movements.slice(0, 12).map((m) => (
+            <div key={m.id} className="flex justify-between border-b border-espresso/5 pb-1.5">
+              <span>
+                <strong>{m.type}</strong> ({m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta}) — {m.inventory.product.name} • {m.note}
+              </span>
+              <span className="text-espresso/55">{new Date(m.createdAt).toLocaleString('en-IN')}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

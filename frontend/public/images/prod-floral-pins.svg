@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" width="600" height="720">
+  <rect width="600" height="720" fill="#F8F5F0"/>
+  <rect x="24" y="24" width="552" height="672" rx="20" fill="none" stroke="#D3B77D" stroke-width="1.2" opacity="0.45"/>
+  <circle cx="300" cy="285" r="185" fill="#FFFFFF" opacity="0.55"/>
+  
+        <g transform="translate(300 280)">
+          <line x1="-130" y1="-35" x2="120" y2="-35" stroke="#D8B7B0" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="-75" cy="-35" r="16" fill="#F8F5F0" stroke="#D3B77D" stroke-width="2"/>
+          <circle cx="-30" cy="-35" r="13" fill="#F8F5F0" stroke="#D3B77D" stroke-width="2"/>
+          <circle cx="10" cy="-35" r="10" fill="#F8F5F0" stroke="#D3B77D" stroke-width="2"/>
+          <line x1="-110" y1="38" x2="135" y2="38" stroke="#D8B7B0" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="-55" cy="38" r="14" fill="#D3B77D" opacity="0.85"/>
+          <circle cx="-12" cy="38" r="14" fill="#F8F5F0" stroke="#D3B77D" stroke-width="2"/>
+        </g>
+  <text x="300" y="575" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#352D2B" letter-spacing="1.5">Gulab Enamel</text>
+  <text x="300" y="612" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" fill="#8B6255" letter-spacing="2.5">ROSE MOTIF PINS</text>
+  <text x="300" y="655" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#352D2B" opacity="0.55" letter-spacing="4">ROOPROOM ATELIER</text>
+</svg>

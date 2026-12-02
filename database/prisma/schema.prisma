@@ -1,0 +1,1115 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+}
+
+generator backendClient {
+  provider   = "prisma-client-js"
+  engineType = "binary"
+  output     = "../../backend/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// 1. IDENTITY, RBAC & CUSTOMER PROFILES
+// ==========================================
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  INACTIVE
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  phone        String?    @unique
+  passwordHash String
+  name         String
+  status       UserStatus @default(ACTIVE)
+  emailVerified Boolean   @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  userRoles         UserRole[]
+  refreshTokens     RefreshToken[]
+  customerProfile   CustomerProfile?
+  addresses         Address[]
+  orders            Order[]
+  reviews           Review[]
+  wishlist          Wishlist?
+  customRequests    CustomRequest[]
+  quotationsCreated Quotation[]
+  affiliate         Affiliate?
+  inventoryMovements InventoryMovement[]
+  refundsProcessed  Refund[]
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+
+  @@index([email])
+  @@index([phone])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  module      String
+  description String?
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String
+  roleId    String
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model CustomerProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  defaultCurrency String  @default("INR")
+  marketingOptIn Boolean  @default(true)
+  loyaltyTier    String   @default("BRONZE")
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("customer_profiles")
+}
+
+model Address {
+  id            String   @id @default(cuid())
+  userId        String
+  label         String   @default("Home")
+  recipientName String
+  phone         String
+  line1         String
+  line2         String?
+  city          String
+  state         String
+  postalCode    String
+  country       String   @default("India")
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// ==========================================
+// 2. CATALOGUE & MERCHANDISING
+// ==========================================
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  description String?
+  imageUrl    String?
+  parentId    String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([slug])
+  @@map("categories")
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  sku              String        @unique
+  barcode          String?
+  name             String
+  slug             String        @unique
+  shortDescription String?
+  description      String
+  materialCare     String?
+  categoryId       String
+  baseCostPrice    Decimal       @db.Decimal(10, 2)
+  sellingPrice     Decimal       @db.Decimal(10, 2)
+  mrp              Decimal?      @db.Decimal(10, 2)
+  compareAtPrice   Decimal?      @db.Decimal(10, 2)
+  taxRate          Decimal       @default(12.00) @db.Decimal(5, 2)
+  hsnCode          String?       @default("9615")
+  weightGrams      Int           @default(45)
+  lengthCm         Decimal?      @db.Decimal(6, 2)
+  widthCm          Decimal?      @db.Decimal(6, 2)
+  heightCm         Decimal?      @db.Decimal(6, 2)
+  tags             String[]      @default([])
+  seoTitle         String?
+  seoDescription   String?
+  status           ProductStatus @default(ACTIVE)
+  isFeatured       Boolean       @default(false)
+  isNewArrival     Boolean       @default(false)
+  isBestSeller     Boolean       @default(false)
+  isSampleData     Boolean       @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  category        Category                @relation(fields: [categoryId], references: [id])
+  images          ProductImage[]
+  variants        ProductVariant[]
+  inventory       Inventory[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  reviews         Review[]
+  wishlistItems   WishlistItem[]
+  channelMappings ChannelProductMapping[]
+  affiliateLinks  AffiliateLink[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([status])
+  @@map("products")
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  altText   String?
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_images")
+}
+
+model ProductVariant {
+  id           String   @id @default(cuid())
+  productId    String
+  sku          String   @unique
+  title        String
+  colorName    String
+  colorHex     String?
+  size         String?
+  pattern      String?
+  costPrice    Decimal? @db.Decimal(10, 2)
+  sellingPrice Decimal? @db.Decimal(10, 2)
+  mrp          Decimal? @db.Decimal(10, 2)
+  weightGrams  Int?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  inventory       Inventory[]
+  cartItems       CartItem[]
+  orderItems      OrderItem[]
+  wishlistItems   WishlistItem[]
+  channelMappings ChannelProductMapping[]
+
+  @@index([productId])
+  @@map("product_variants")
+}
+
+// ==========================================
+// 3. CENTRALISED INVENTORY & RESERVATIONS
+// ==========================================
+
+enum InventoryMovementType {
+  RESTOCK
+  SALE
+  RESERVE
+  RELEASE
+  DAMAGE
+  ADJUSTMENT
+  RETURN
+}
+
+enum ReservationStatus {
+  ACTIVE
+  COMMITTED
+  RELEASED
+  EXPIRED
+}
+
+model InventoryLocation {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  address   String?
+  isDefault Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  inventory Inventory[]
+
+  @@map("inventory_locations")
+}
+
+model Inventory {
+  id           String   @id @default(cuid())
+  locationId   String
+  productId    String
+  variantId    String?
+  availableQty Int      @default(0)
+  reservedQty  Int      @default(0)
+  damagedQty   Int      @default(0)
+  safetyStock  Int      @default(2)
+  reorderLevel Int      @default(10)
+  updatedAt    DateTime @updatedAt
+
+  location     InventoryLocation      @relation(fields: [locationId], references: [id])
+  product      Product                @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant      ProductVariant?        @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  movements    InventoryMovement[]
+  reservations InventoryReservation[]
+
+  @@unique([locationId, productId, variantId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("inventory")
+}
+
+model InventoryMovement {
+  id            String                @id @default(cuid())
+  inventoryId   String
+  type          InventoryMovementType
+  quantityDelta Int
+  referenceType String?
+  referenceId   String?
+  note          String?
+  createdById   String?
+  createdAt     DateTime              @default(now())
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  createdBy User?     @relation(fields: [createdById], references: [id])
+
+  @@index([inventoryId])
+  @@map("inventory_movements")
+}
+
+model InventoryReservation {
+  id          String            @id @default(cuid())
+  inventoryId String
+  orderId     String?
+  sessionKey  String?
+  quantity    Int
+  status      ReservationStatus @default(ACTIVE)
+  expiresAt   DateTime
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  order     Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([inventoryId, status])
+  @@index([orderId])
+  @@map("inventory_reservations")
+}
+
+// ==========================================
+// 4. CART, ORDERS, PAYMENTS, SHIPPING
+// ==========================================
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PROCESSING
+  PACKED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  FAILED
+  RETURNED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  DISCREPANCY
+}
+
+enum ShipmentStatus {
+  PENDING
+  LABEL_CREATED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURN_INITIATED
+  RETURN_PICKED_UP
+  CANCELLED
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  PICKUP_SCHEDULED
+  RECEIVED
+  REFUNDED
+  REJECTED
+}
+
+model Cart {
+  id            String   @id @default(cuid())
+  userId        String?
+  sessionToken  String   @unique
+  couponCode    String?
+  affiliateCode String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items CartItem[]
+
+  @@index([userId])
+  @@map("carts")
+}
+
+model CartItem {
+  id                String   @id @default(cuid())
+  cartId            String
+  productId         String
+  variantId         String?
+  quantity          Int      @default(1)
+  customisationJson Json?
+  unitPrice         Decimal  @db.Decimal(10, 2)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  cart    Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product         @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@index([cartId])
+  @@map("cart_items")
+}
+
+model Order {
+  id                  String        @id @default(cuid())
+  orderNumber         String        @unique
+  externalOrderId     String?
+  salesChannelId      String
+  userId              String?
+  customerName        String
+  customerEmail       String
+  customerPhone       String
+  shippingAddressJson Json
+  billingAddressJson  Json?
+  subtotal            Decimal       @db.Decimal(10, 2)
+  discountAmount      Decimal       @default(0) @db.Decimal(10, 2)
+  taxAmount           Decimal       @default(0) @db.Decimal(10, 2)
+  shippingCharge      Decimal       @default(0) @db.Decimal(10, 2)
+  marketplaceFee      Decimal       @default(0) @db.Decimal(10, 2)
+  gatewayFee          Decimal       @default(0) @db.Decimal(10, 2)
+  packagingCost       Decimal       @default(25) @db.Decimal(10, 2)
+  costOfGoods         Decimal       @default(0) @db.Decimal(10, 2)
+  totalAmount         Decimal       @db.Decimal(10, 2)
+  settledAmount       Decimal?      @db.Decimal(10, 2)
+  status              OrderStatus   @default(PENDING_PAYMENT)
+  paymentStatus       PaymentStatus @default(PENDING)
+  couponId            String?
+  affiliateId         String?
+  attributionSource   String?
+  utmJson             Json?
+  notes               String?
+  isSampleData        Boolean       @default(false)
+  placedAt            DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  salesChannel         SalesChannel          @relation(fields: [salesChannelId], references: [id])
+  user                 User?                 @relation(fields: [userId], references: [id])
+  coupon               Coupon?               @relation(fields: [couponId], references: [id])
+  affiliate            Affiliate?            @relation(fields: [affiliateId], references: [id])
+  items                OrderItem[]
+  payments             Payment[]
+  refunds              Refund[]
+  shipments            Shipment[]
+  returns              Return[]
+  inventoryReservations InventoryReservation[]
+  channelOrders        ChannelOrder[]
+  affiliateConversions AffiliateConversion[]
+  affiliateCommissions AffiliateCommission[]
+
+  @@unique([salesChannelId, externalOrderId])
+  @@index([orderNumber])
+  @@index([userId])
+  @@index([salesChannelId])
+  @@index([status])
+  @@index([placedAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                String   @id @default(cuid())
+  orderId           String
+  productId         String?
+  variantId         String?
+  sku               String
+  title             String
+  variantTitle      String?
+  quantity          Int
+  unitPrice         Decimal  @db.Decimal(10, 2)
+  unitCost          Decimal  @default(0) @db.Decimal(10, 2)
+  discountAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  taxAmount         Decimal  @default(0) @db.Decimal(10, 2)
+  lineTotal         Decimal  @db.Decimal(10, 2)
+  customisationJson Json?
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?        @relation(fields: [productId], references: [id])
+  variant ProductVariant? @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model Payment {
+  id                String        @id @default(cuid())
+  orderId           String?
+  customRequestId   String?
+  gateway           String
+  gatewayOrderId    String?       @unique
+  gatewayPaymentId  String?       @unique
+  method            String?
+  amount            Decimal       @db.Decimal(10, 2)
+  currency          String        @default("INR")
+  status            PaymentStatus @default(PENDING)
+  isWebhookVerified Boolean       @default(false)
+  gatewaySignature  String?
+  rawPayloadJson    Json?
+  discrepancyNote   String?
+  reconciledAt      DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  order         Order?         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customRequest CustomRequest? @relation(fields: [customRequestId], references: [id], onDelete: Cascade)
+  refunds       Refund[]
+
+  @@index([orderId])
+  @@index([customRequestId])
+  @@map("payments")
+}
+
+model Refund {
+  id              String   @id @default(cuid())
+  paymentId       String
+  orderId         String
+  amount          Decimal  @db.Decimal(10, 2)
+  reason          String
+  status          String   @default("PROCESSED")
+  gatewayRefundId String?
+  processedById   String?
+  createdAt       DateTime @default(now())
+
+  payment     Payment @relation(fields: [paymentId], references: [id])
+  order       Order   @relation(fields: [orderId], references: [id])
+  processedBy User?   @relation(fields: [processedById], references: [id])
+
+  @@index([orderId])
+  @@map("refunds")
+}
+
+model Shipment {
+  id              String         @id @default(cuid())
+  orderId         String
+  courierProvider String         @default("MANUAL")
+  courierName     String
+  trackingNumber  String
+  trackingUrl     String?
+  weightGrams     Int?
+  lengthCm        Decimal?       @db.Decimal(6, 2)
+  widthCm         Decimal?       @db.Decimal(6, 2)
+  heightCm        Decimal?       @db.Decimal(6, 2)
+  shippingCost    Decimal        @default(0) @db.Decimal(10, 2)
+  status          ShipmentStatus @default(PENDING)
+  shippedAt       DateTime?
+  deliveredAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("shipments")
+}
+
+model Return {
+  id           String       @id @default(cuid())
+  orderId      String
+  userId       String?
+  reason       String
+  status       ReturnStatus @default(REQUESTED)
+  pickupStatus String?
+  refundAmount Decimal?     @db.Decimal(10, 2)
+  adminNotes   String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("returns")
+}
+
+// ==========================================
+// 5. COUPONS, REVIEWS, WISHLISTS, CUSTOMISATION
+// ==========================================
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum CustomRequestStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  QUOTATION_SENT
+  CUSTOMER_APPROVED
+  PAYMENT_PENDING
+  PAID
+  IN_PRODUCTION
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum QuotationStatus {
+  SENT
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model Coupon {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  description    String?
+  discountType   DiscountType
+  discountValue  Decimal      @db.Decimal(10, 2)
+  minOrderAmount Decimal?     @db.Decimal(10, 2)
+  maxDiscount    Decimal?     @db.Decimal(10, 2)
+  usageLimit     Int?
+  usedCount      Int          @default(0)
+  startsAt       DateTime?
+  endsAt         DateTime?
+  isActive       Boolean      @default(true)
+  affiliateId    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  affiliate Affiliate? @relation(fields: [affiliateId], references: [id])
+  orders    Order[]
+
+  @@index([code])
+  @@map("coupons")
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  productId String
+  userId    String
+  orderId   String?
+  rating    Int
+  title     String?
+  comment   String
+  status    ReviewStatus @default(APPROVED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([productId, status])
+  @@map("reviews")
+}
+
+model Wishlist {
+  id        String         @id @default(cuid())
+  userId    String         @unique
+  createdAt DateTime       @default(now())
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items WishlistItem[]
+
+  @@map("wishlists")
+}
+
+model WishlistItem {
+  id         String          @id @default(cuid())
+  wishlistId String
+  productId  String
+  variantId  String?
+  createdAt  DateTime        @default(now())
+
+  wishlist Wishlist        @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  product  Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant  ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([wishlistId, productId, variantId])
+  @@map("wishlist_items")
+}
+
+model CustomRequest {
+  id                    String              @id @default(cuid())
+  requestNumber         String              @unique
+  userId                String?
+  customerName          String
+  email                 String
+  mobile                String
+  productType           String
+  preferredColour       String
+  fabricPreference      String
+  designPreference      String
+  quantity              Int                 @default(1)
+  occasion              String?
+  budgetRange           String?
+  notes                 String?
+  status                CustomRequestStatus @default(SUBMITTED)
+  estimatedDeliveryDate DateTime?
+  adminNotes            String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  user        User?                     @relation(fields: [userId], references: [id])
+  attachments CustomRequestAttachment[]
+  quotations  Quotation[]
+  payments    Payment[]
+
+  @@index([userId])
+  @@index([status])
+  @@map("custom_requests")
+}
+
+model CustomRequestAttachment {
+  id              String   @id @default(cuid())
+  customRequestId String
+  fileName        String
+  fileUrl         String
+  mimeType        String
+  sizeBytes       Int
+  createdAt       DateTime @default(now())
+
+  customRequest CustomRequest @relation(fields: [customRequestId], references: [id], onDelete: Cascade)
+
+  @@index([customRequestId])
+  @@map("custom_request_attachments")
+}
+
+model Quotation {
+  id              String          @id @default(cuid())
+  customRequestId String
+  quotedAmount    Decimal         @db.Decimal(10, 2)
+  breakdownJson   Json?
+  validUntil      DateTime?
+  notes           String?
+  status          QuotationStatus @default(SENT)
+  createdById     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  customRequest CustomRequest @relation(fields: [customRequestId], references: [id], onDelete: Cascade)
+  createdBy     User?         @relation(fields: [createdById], references: [id])
+
+  @@index([customRequestId])
+  @@map("quotations")
+}
+
+// ==========================================
+// 6. OMNICHANNEL COMMERCE
+// ==========================================
+
+enum ChannelStatus {
+  CONNECTED
+  PENDING_SETUP
+  MANUAL_WORKFLOW
+  SYNC_ERROR
+  DISABLED
+}
+
+model SalesChannel {
+  id                String        @id @default(cuid())
+  code              String        @unique
+  name              String
+  type              String
+  integrationMethod String
+  status            ChannelStatus @default(PENDING_SETUP)
+  configJson        Json?
+  lastSyncedAt      DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  accounts        ChannelAccount[]
+  productMappings ChannelProductMapping[]
+  orders          Order[]
+  channelOrders   ChannelOrder[]
+  syncLogs        ChannelSyncLog[]
+
+  @@map("sales_channels")
+}
+
+model ChannelAccount {
+  id                  String   @id @default(cuid())
+  salesChannelId      String
+  accountName         String
+  externalStoreId     String?
+  credentialsMetaJson Json?
+  status              String   @default("ACTIVE")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  salesChannel SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+
+  @@index([salesChannelId])
+  @@map("channel_accounts")
+}
+
+model ChannelProductMapping {
+  id                 String    @id @default(cuid())
+  salesChannelId     String
+  productId          String
+  variantId          String?
+  externalListingId  String
+  externalSku        String?
+  channelTitle       String?
+  channelDescription String?
+  channelPrice       Decimal?  @db.Decimal(10, 2)
+  allocatedStock     Int?
+  listingStatus      String    @default("LISTED")
+  lastSyncedAt       DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  salesChannel SalesChannel    @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variant      ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@unique([salesChannelId, productId, variantId])
+  @@index([externalListingId])
+  @@map("channel_product_mappings")
+}
+
+model ChannelOrder {
+  id              String   @id @default(cuid())
+  salesChannelId  String
+  orderId         String
+  externalOrderId String
+  rawOrderJson    Json?
+  importedAt      DateTime @default(now())
+
+  salesChannel SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([salesChannelId, externalOrderId])
+  @@map("channel_orders")
+}
+
+model ChannelSyncLog {
+  id             String    @id @default(cuid())
+  salesChannelId String
+  syncType       String
+  direction      String
+  status         String
+  itemsProcessed Int       @default(0)
+  itemsFailed    Int       @default(0)
+  errorSummary   String?
+  detailsJson    Json?
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+
+  salesChannel SalesChannel @relation(fields: [salesChannelId], references: [id], onDelete: Cascade)
+
+  @@index([salesChannelId, startedAt])
+  @@map("channel_sync_logs")
+}
+
+// ==========================================
+// 7. AFFILIATE & CREATOR MARKETING
+// ==========================================
+
+enum AffiliateStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CommissionStatus {
+  PENDING
+  ELIGIBLE
+  APPROVED
+  PAID
+  VOIDED
+}
+
+model Affiliate {
+  id                String          @id @default(cuid())
+  userId            String?         @unique
+  displayName       String
+  handle            String?
+  platform          String          @default("Instagram")
+  email             String          @unique
+  phone             String?
+  referralCode      String          @unique
+  commissionRate    Decimal         @default(10.00) @db.Decimal(5, 2)
+  status            AffiliateStatus @default(PENDING)
+  payoutDetailsJson Json?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  user        User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  coupons     Coupon[]
+  orders      Order[]
+  links       AffiliateLink[]
+  clicks      AffiliateClick[]
+  conversions AffiliateConversion[]
+  commissions AffiliateCommission[]
+  payouts     AffiliatePayout[]
+
+  @@index([referralCode])
+  @@map("affiliates")
+}
+
+model AffiliateLink {
+  id          String   @id @default(cuid())
+  affiliateId String
+  campaignId  String?
+  productId   String?
+  slug        String   @unique
+  targetUrl   String
+  utmSource   String?
+  utmMedium   String?
+  utmCampaign String?
+  createdAt   DateTime @default(now())
+
+  affiliate Affiliate          @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  campaign  MarketingCampaign? @relation(fields: [campaignId], references: [id])
+  product   Product?           @relation(fields: [productId], references: [id])
+  clicks    AffiliateClick[]
+
+  @@index([affiliateId])
+  @@map("affiliate_links")
+}
+
+model AffiliateClick {
+  id              String   @id @default(cuid())
+  affiliateId     String
+  affiliateLinkId String?
+  visitorHash     String
+  ipHash          String?
+  userAgent       String?
+  referer         String?
+  createdAt       DateTime @default(now())
+
+  affiliate     Affiliate      @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  affiliateLink AffiliateLink? @relation(fields: [affiliateLinkId], references: [id])
+
+  @@index([affiliateId, createdAt])
+  @@map("affiliate_clicks")
+}
+
+model AffiliateConversion {
+  id               String   @id @default(cuid())
+  affiliateId      String
+  orderId          String   @unique
+  attributionModel String   @default("LAST_CLICK")
+  attributedAmount Decimal  @db.Decimal(10, 2)
+  status           String   @default("RECORDED")
+  evidenceNote     String?
+  createdAt        DateTime @default(now())
+
+  affiliate  Affiliate            @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  order      Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  commission AffiliateCommission?
+
+  @@index([affiliateId])
+  @@map("affiliate_conversions")
+}
+
+model AffiliateCommission {
+  id               String           @id @default(cuid())
+  affiliateId      String
+  conversionId     String           @unique
+  orderId          String
+  orderAmount      Decimal          @db.Decimal(10, 2)
+  commissionRate   Decimal          @db.Decimal(5, 2)
+  commissionAmount Decimal          @db.Decimal(10, 2)
+  status           CommissionStatus @default(PENDING)
+  eligibleAt       DateTime?
+  paidAt           DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  affiliate  Affiliate           @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  conversion AffiliateConversion @relation(fields: [conversionId], references: [id], onDelete: Cascade)
+  order      Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId, status])
+  @@map("affiliate_commissions")
+}
+
+model AffiliatePayout {
+  id              String   @id @default(cuid())
+  affiliateId     String
+  amount          Decimal  @db.Decimal(10, 2)
+  method          String   @default("UPI")
+  referenceNumber String?
+  status          String   @default("PAID")
+  notes           String?
+  paidAt          DateTime @default(now())
+  createdAt       DateTime @default(now())
+
+  affiliate Affiliate @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+
+  @@index([affiliateId])
+  @@map("affiliate_payouts")
+}
+
+// ==========================================
+// 8. MARKETING, NOTIFICATIONS, AUDIT & SETTINGS
+// ==========================================
+
+model MarketingCampaign {
+  id          String    @id @default(cuid())
+  name        String
+  channel     String
+  utmCampaign String?
+  budget      Decimal?  @db.Decimal(10, 2)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  status      String    @default("ACTIVE")
+  createdAt   DateTime  @default(now())
+
+  affiliateLinks AffiliateLink[]
+
+  @@map("marketing_campaigns")
+}
+
+model NewsletterSubscriber {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  source       String   @default("homepage")
+  subscribedAt DateTime @default(now())
+
+  @@map("newsletter_subscribers")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  audience  String   @default("ADMIN")
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([audience, isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String?
+  action      String
+  entityType  String
+  entityId    String
+  beforeJson  Json?
+  afterJson   Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  key       String   @id
+  valueJson Json
+  group     String   @default("general")
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}

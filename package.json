@@ -1,0 +1,17 @@
+{
+  "name": "rooproom",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ROOPROOM — Full-Stack Omnichannel Women's Accessories Ecommerce Platform",
+  "scripts": {
+    "db:local": "npm --prefix database run pglite",
+    "db:generate": "npm --prefix database run generate",
+    "db:migrate": "npm --prefix database run migrate:dev",
+    "db:push": "npm --prefix database run push",
+    "db:seed": "npm --prefix database run seed",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test"
+  }
+}

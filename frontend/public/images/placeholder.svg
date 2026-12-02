@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" width="600" height="720">
+  <rect width="600" height="720" fill="#F8F5F0"/>
+  <rect x="24" y="24" width="552" height="672" rx="20" fill="none" stroke="#D3B77D" stroke-width="1.2" opacity="0.45"/>
+  <circle cx="300" cy="285" r="185" fill="#FFFFFF" opacity="0.55"/>
+  
+        <g transform="translate(300 285)">
+          <rect x="-115" y="-65" width="230" height="150" rx="14" fill="#F8F5F0" stroke="#D8B7B0" stroke-width="4"/>
+          <rect x="-125" y="-85" width="250" height="36" rx="10" fill="#D8B7B0" opacity="0.9"/>
+          <line x1="0" y1="-85" x2="0" y2="85" stroke="#D3B77D" stroke-width="14"/>
+          <path d="M 0 -85 C -38 -125, -60 -95, 0 -85 C 60 -95, 38 -125, 0 -85" fill="none" stroke="#D3B77D" stroke-width="5"/>
+        </g>
+  <text x="300" y="575" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#352D2B" letter-spacing="1.5">ROOPROOM</text>
+  <text x="300" y="612" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" fill="#8B6255" letter-spacing="2.5">BOUTIQUE ACCESSORY</text>
+  <text x="300" y="655" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#352D2B" opacity="0.55" letter-spacing="4">ROOPROOM ATELIER</text>
+</svg>

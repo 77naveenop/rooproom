@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 720" width="600" height="720">
+  <rect width="600" height="720" fill="#F8F5F0"/>
+  <rect x="24" y="24" width="552" height="672" rx="20" fill="none" stroke="#D3B77D" stroke-width="1.2" opacity="0.45"/>
+  <circle cx="300" cy="285" r="185" fill="#FFFFFF" opacity="0.55"/>
+  
+        <g transform="translate(300 300)">
+          <path d="M -125 60 C -140 -130, 140 -130, 125 60" fill="none" stroke="#D8B7B0" stroke-width="34" stroke-linecap="round"/>
+          <path d="M -125 60 C -140 -130, 140 -130, 125 60" fill="none" stroke="#8B6255" stroke-width="2" stroke-dasharray="8 8" opacity="0.7"/>
+          <ellipse cx="0" cy="-76" rx="22" ry="14" fill="#8B6255" opacity="0.9"/>
+        </g>
+  <text x="300" y="575" text-anchor="middle" font-family="Georgia, serif" font-size="34" fill="#352D2B" letter-spacing="1.5">Jaipur Knot</text>
+  <text x="300" y="612" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" fill="#8B6255" letter-spacing="2.5">PRINTED COTTON BAND</text>
+  <text x="300" y="655" text-anchor="middle" font-family="Georgia, serif" font-size="13" fill="#352D2B" opacity="0.55" letter-spacing="4">ROOPROOM ATELIER</text>
+</svg>

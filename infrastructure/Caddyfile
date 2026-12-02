@@ -1,0 +1,19 @@
+www.rooproom.com {
+    redir https://rooproom.com{uri} permanent
+}
+
+rooproom.com {
+    encode gzip zstd
+
+    handle /api/* {
+        reverse_proxy backend:4000
+    }
+
+    handle /uploads/* {
+        reverse_proxy backend:4000
+    }
+
+    handle {
+        reverse_proxy frontend:80
+    }
+}

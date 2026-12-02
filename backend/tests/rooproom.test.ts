@@ -1,0 +1,243 @@
+process.env.PRISMA_CLIENT_ENGINE_TYPE = 'binary';
+process.env.PRISMA_CLI_QUERY_ENGINE_TYPE = 'binary';
+
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import request from 'supertest';
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { PGlite } from '@electric-sql/pglite';
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
+import { createApp } from '../src/app';
+import { prisma } from '../src/config/prisma';
+import { env } from '../src/config/env';
+
+if (typeof globalThis.CustomEvent === 'undefined') {
+  (globalThis as Record<string, unknown>).CustomEvent = class CustomEvent<T = unknown> extends Event {
+    detail: T | null;
+    constructor(type: string, params?: CustomEventInit<T>) {
+      super(type, params);
+      this.detail = params?.detail ?? null;
+    }
+  };
+}
+
+let pg: PGlite;
+let pgServer: PGLiteSocketServer;
+const app = createApp();
+
+describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
+  let customerToken = '';
+  let adminToken = '';
+  let sampleProductId = '';
+  let sampleVariantId = '';
+  let sampleVariantSku = '';
+  const sessionHeader = `test-sess-${Date.now()}`;
+
+  beforeAll(async () => {
+    const dataDir = path.resolve(__dirname, '../../database/.pglite-data');
+    pg = new PGlite(dataDir);
+    await pg.waitReady;
+    pgServer = new PGLiteSocketServer({
+      db: pg,
+      port: 5432,
+      host: '127.0.0.1',
+      maxConnections: 25,
+    });
+    await pgServer.start();
+    await prisma.$connect();
+  }, 30000);
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+    await pgServer?.stop();
+    await pg?.close();
+  });
+
+  it('serves health endpoint and seeded 15 sample products across 5 categories', async () => {
+    const health = await request(app).get('/api/v1/health');
+    expect(health.status).toBe(200);
+    expect(health.body.status).toBe('ok');
+
+    const home = await request(app).get('/api/v1/catalogue/home');
+    expect(home.status).toBe(200);
+    expect(home.body.categories.length).toBeGreaterThanOrEqual(5);
+
+    const shop = await request(app).get('/api/v1/catalogue/products?limit=20');
+    expect(shop.status).toBe(200);
+    expect(shop.body.items.length).toBeGreaterThanOrEqual(15);
+
+    const first = shop.body.items[0];
+    sampleProductId = first.id;
+    sampleVariantId = first.variants[0].id;
+    sampleVariantSku = first.variants[0].sku;
+  });
+
+  it('enforces RBAC: rejects customer on /admin and grants owner admin', async () => {
+    const custLogin = await request(app).post('/api/v1/auth/login').send({
+      identifier: 'meera@example.com',
+      password: 'RooproomUser@2026',
+    });
+    expect(custLogin.status).toBe(200);
+    customerToken = custLogin.body.accessToken;
+
+    const denied = await request(app)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(denied.status).toBe(403);
+
+    const admLogin = await request(app).post('/api/v1/auth/login').send({
+      identifier: 'owner@rooproom.com',
+      password: 'RooproomAdmin@2026',
+    });
+    expect(admLogin.status).toBe(200);
+    adminToken = admLogin.body.accessToken;
+
+    const allowed = await request(app)
+      .get('/api/v1/admin/dashboard')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(allowed.status).toBe(200);
+    expect(allowed.body.kpis.totalProducts).toBeGreaterThanOrEqual(15);
+  });
+
+  it('runs transactional cart, checkout reservation, signed webhook verification, and affiliate commission', async () => {
+    const addRes = await request(app)
+      .post('/api/v1/cart/items')
+      .set('x-cart-session', sessionHeader)
+      .send({
+        productId: sampleProductId,
+        variantId: sampleVariantId,
+        quantity: 2,
+        affiliateCode: 'KAVYA10',
+      });
+    expect(addRes.status).toBe(201);
+    expect(addRes.body.cart.summary.itemCount).toBe(2);
+
+    const checkoutRes = await request(app)
+      .post('/api/v1/orders/checkout')
+      .set('x-cart-session', sessionHeader)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        customerName: 'Meera Nair',
+        customerEmail: 'meera@example.com',
+        customerPhone: '+919800000002',
+        shippingAddress: {
+          line1: '24 Lotus Enclave',
+          city: 'Bengaluru',
+          state: 'Karnataka',
+          postalCode: '560038',
+          country: 'India',
+        },
+        affiliateCode: 'KAVYA10',
+      });
+    expect(checkoutRes.status).toBe(201);
+    const orderNumber = checkoutRes.body.order.orderNumber;
+    expect(checkoutRes.body.order.status).toBe('PENDING_PAYMENT');
+
+    const intentRes = await request(app)
+      .post('/api/v1/payments/create-intent')
+      .send({ orderNumber, method: 'upi' });
+    expect(intentRes.status).toBe(201);
+    const { gatewayOrderId, amountPaise } = intentRes.body;
+
+    // Reject forged webhook signature
+    const badWebhook = await request(app)
+      .post('/api/v1/payments/webhook')
+      .set('x-razorpay-signature', 'invalid_sig')
+      .send({ payload: { payment: { entity: { id: 'pay_bad', order_id: gatewayOrderId, amount: amountPaise } } } });
+    expect(badWebhook.status).toBe(403);
+
+    // Accept valid HMAC-SHA256 webhook & test idempotency
+    const payload = {
+      event: 'payment.captured',
+      payload: {
+        payment: {
+          entity: {
+            id: `pay_test_${Date.now()}`,
+            order_id: gatewayOrderId,
+            method: 'upi',
+            amount: amountPaise,
+          },
+        },
+      },
+    };
+    const raw = JSON.stringify(payload);
+    const sig = crypto.createHmac('sha256', env.razorpayWebhookSecret).update(raw).digest('hex');
+
+    const okWebhook = await request(app)
+      .post('/api/v1/payments/webhook')
+      .set('x-razorpay-signature', sig)
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(okWebhook.status).toBe(200);
+    expect(okWebhook.body.status).toBe('PAID');
+
+    const replayWebhook = await request(app)
+      .post('/api/v1/payments/webhook')
+      .set('x-razorpay-signature', sig)
+      .set('Content-Type', 'application/json')
+      .send(raw);
+    expect(replayWebhook.status).toBe(200);
+    expect(replayWebhook.body.idempotent).toBe(true);
+
+    const verifiedOrder = await request(app)
+      .get(`/api/v1/orders/${orderNumber}`)
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(verifiedOrder.body.order.status).toBe('PAID');
+  });
+
+  it('handles customisation request -> admin quotation -> customer approval', async () => {
+    const reqRes = await request(app)
+      .post('/api/v1/customisations/requests')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        customerName: 'Meera Nair',
+        email: 'meera@example.com',
+        mobile: '+919800000002',
+        productType: 'Bridesmaid Scrunchie Box',
+        preferredColour: 'Dusty Rose & Gold',
+        fabricPreference: 'Banarasi Brocade',
+        designPreference: 'Set of 5 matching pieces',
+        quantity: 5,
+      });
+    expect(reqRes.status).toBe(201);
+    const crId = reqRes.body.customRequest.id;
+
+    const quoteRes = await request(app)
+      .post(`/api/v1/admin/custom-requests/${crId}/quote`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quotedAmount: 1450, notes: 'Includes gift boxes' });
+    expect(quoteRes.status).toBe(201);
+    expect(quoteRes.body.customRequest.status).toBe('QUOTATION_SENT');
+
+    const approveRes = await request(app)
+      .post(`/api/v1/customisations/requests/${crId}/approve`)
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(approveRes.status).toBe(200);
+    expect(approveRes.body.customRequest.status).toBe('PAYMENT_PENDING');
+  });
+
+  it('exports channel CSV and idempotently imports external marketplace orders', async () => {
+    const csvExport = await request(app)
+      .get('/api/v1/admin/channels/amazon/export-products.csv')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(csvExport.status).toBe(200);
+    expect(csvExport.text).toContain('internal_sku');
+
+    const extId = `AMZ-TEST-${Date.now()}`;
+    const csvPayload = `external_order_id,customer_name,sku,quantity,unit_price,marketplace_fee,payment_status\n${extId},Riya Verma,${sampleVariantSku},1,299,35,PAID`;
+
+    const import1 = await request(app)
+      .post('/api/v1/admin/channels/amazon/import-orders.csv')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ csvText: csvPayload });
+    expect(import1.status).toBe(201);
+    expect(import1.body.imported).toBe(1);
+
+    const import2 = await request(app)
+      .post('/api/v1/admin/channels/amazon/import-orders.csv')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ csvText: csvPayload });
+    expect(import2.status).toBe(201);
+    expect(import2.body.skippedDuplicates).toBe(1);
+  });
+});

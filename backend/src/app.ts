@@ -74,7 +74,12 @@ export function createApp() {
         db: 'error',
         errorName: err?.name || 'Error',
         errorCode: err?.code || null,
-        errorMessage: err?.message?.split('\n')[0]?.slice(0, 160) || 'DB connection failed',
+        errorMessage:
+          err?.message
+            ?.replace(/postgresql:\/\/[^@\s]+@/gi, 'postgresql://***@')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 240) || 'DB connection failed',
       });
     }
   });

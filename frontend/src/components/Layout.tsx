@@ -18,28 +18,6 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { formatINR } from '../lib/api';
 
-function RooproomCrest() {
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      className="h-7 w-7 shrink-0 text-terracotta sm:h-8 sm:w-8"
-      fill="none"
-      aria-hidden="true"
-    >
-      <circle cx="18" cy="18" r="16.5" stroke="#D3B77D" strokeWidth="1.2" />
-      <circle cx="18" cy="18" r="13" stroke="currentColor" strokeWidth="1" opacity="0.55" />
-      <path
-        d="M12.5 23V13h4.2c2.1 0 3.3 1 3.3 2.7 0 1.4-.9 2.3-2.4 2.6l2.8 4.7M12.5 18.2h4"
-        stroke="#352D2B"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="24" cy="13.5" r="1.4" fill="#D3B77D" />
-    </svg>
-  );
-}
-
 export function Layout({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { cart, drawerOpen, setDrawerOpen, updateQuantity, removeItem } = useCart();
@@ -99,18 +77,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </nav>
           </div>
 
-          {/* Center Zone: Logo + Small Brand Name */}
+          {/* Center Zone: Brand Logo */}
           <div className="flex justify-center">
-            <Link to="/" className="flex items-center gap-2">
-              <RooproomCrest />
-              <div className="flex flex-col leading-none">
-                <span className="font-serif text-base font-semibold tracking-[0.16em] text-espresso sm:text-lg">
-                  ROOPROOM
-                </span>
-                <span className="text-[9px] uppercase tracking-[0.2em] text-terracotta">
-                  Accessories
-                </span>
-              </div>
+            <Link to="/" className="flex items-center">
+              <img
+                src="/images/rooproom-logo-dark.png"
+                alt="RoopRoom — Make Room for Your Roop."
+                className="h-8 w-auto max-w-[150px] object-contain sm:h-10 sm:max-w-[205px]"
+              />
             </Link>
           </div>
 
@@ -184,10 +158,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 bg-espresso/40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
           <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-ivory p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-espresso/10 pb-4">
-              <div className="flex items-center gap-2">
-                <RooproomCrest />
-                <span className="font-serif text-xl font-semibold tracking-[0.14em]">ROOPROOM</span>
-              </div>
+              <Link to="/" onClick={() => setSidebarOpen(false)} className="flex items-center">
+                <img
+                  src="/images/rooproom-logo-dark.png"
+                  alt="RoopRoom"
+                  className="h-8 w-auto max-w-[175px] object-contain"
+                />
+              </Link>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
@@ -269,8 +246,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <footer className="mt-16 border-t border-espresso/10 bg-sand/70">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-10 lg:px-8 lg:py-14">
           <div>
-            <p className="font-serif text-2xl font-semibold tracking-[0.16em] text-espresso">ROOPROOM</p>
-            <p className="mt-2 text-xs uppercase tracking-[0.18em] text-terracotta">Make Room for Style.</p>
+            <Link to="/" className="inline-block">
+              <img
+                src="/images/rooproom-logo-dark.png"
+                alt="RoopRoom — Make Room for Your Roop."
+                className="h-12 w-auto max-w-[230px] object-contain"
+              />
+            </Link>
             <p className="mt-4 text-sm leading-relaxed text-espresso/75">
               Contemporary women's hair accessories woven with Indian heritage motifs, warm textures, and everyday comfort.
             </p>

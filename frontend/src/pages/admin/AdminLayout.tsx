@@ -69,8 +69,12 @@ export function AdminLayout() {
     <div className="flex h-full flex-col bg-espresso text-ivory">
       <div className="flex items-center justify-between border-b border-ivory/10 px-5 py-4">
         <div>
-          <p className="font-serif text-xl font-semibold tracking-[0.16em]">ROOPROOM</p>
-          <p className="text-[11px] uppercase tracking-widest text-gold">Business Control</p>
+          <img
+            src="/images/rooproom-logo-ivory.png"
+            alt="RoopRoom"
+            className="h-9 w-auto object-contain"
+          />
+          <p className="mt-1.5 text-[10px] uppercase tracking-widest text-gold">Business Control</p>
         </div>
         <button onClick={() => setSidebarOpen(false)} className="lg:hidden">
           <X className="h-5 w-5" />

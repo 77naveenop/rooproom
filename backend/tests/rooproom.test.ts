@@ -45,6 +45,10 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     });
     await pgServer.start();
     await prisma.$connect();
+    await prisma.inventory.updateMany({
+      where: { availableQty: { lt: 20 } },
+      data: { availableQty: 30, reservedQty: 0 },
+    });
   }, 30000);
 
   afterAll(async () => {

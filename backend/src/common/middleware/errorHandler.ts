@@ -13,10 +13,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
 
   console.error('[Unhandled Error]', err);
+  const prismaCode = (err as any)?.code;
   return res.status(500).json({
     error: {
-      code: 'INTERNAL_SERVER_ERROR',
-      message: 'An unexpected error occurred. Please try again.',
+      code: prismaCode ? `DB_${prismaCode}` : 'INTERNAL_SERVER_ERROR',
+      message:
+        prismaCode === 'P2028'
+          ? 'Database transaction timed out. Please retry your checkout.'
+          : 'An unexpected error occurred. Please try again.',
     },
   });
 }

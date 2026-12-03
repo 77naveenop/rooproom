@@ -177,7 +177,7 @@ export async function processVerifiedPaymentWebhook(eventBody: any) {
     }
 
     return updatedPayment;
-  });
+  }, { maxWait: 10000, timeout: 30000 });
 
   return { idempotent: false, paymentId: result.id, status: result.status };
 }

@@ -103,7 +103,7 @@ async function main() {
     create: {
       email: 'owner@rooproom.com',
       phone: '+919800000001',
-      name: 'Ananya Sharma (Founder)',
+      name: 'Subhi',
       passwordHash: adminPassword,
       emailVerified: true,
     },
@@ -177,6 +177,7 @@ async function main() {
   });
 
   // 3. Default Inventory Location
+  console.log('Seed progress: roles & users ready, seeding categories & products...');
   const mainWarehouse = await prisma.inventoryLocation.upsert({
     where: { code: 'JPR-MAIN' },
     update: {},
@@ -709,6 +710,7 @@ async function main() {
   }
 
   // 6. Sales Channels (8 channels)
+  console.log(`Seed progress: ${createdProducts.length} products ready, seeding channels & coupons...`);
   const channelsSeed = [
     { code: 'website', name: 'ROOPROOM Website', type: 'D2C', integrationMethod: 'Native Storefront', status: ChannelStatus.CONNECTED },
     { code: 'amazon', name: 'Amazon India', type: 'MARKETPLACE', integrationMethod: 'SP-API Adapter / CSV Fallback', status: ChannelStatus.PENDING_SETUP },

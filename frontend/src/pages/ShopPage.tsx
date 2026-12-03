@@ -154,7 +154,7 @@ export function ShopPage() {
             Shop Accessories
           </h1>
           <p className="mt-1 text-sm text-espresso/65">
-            Showing {data?.pagination.total ?? 0} curated designs (Seed items labelled as sample data)
+            Showing {data?.pagination.total ?? 0} curated designs
           </p>
         </div>
 

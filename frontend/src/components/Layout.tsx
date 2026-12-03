@@ -64,8 +64,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-ivory text-espresso">
       {/* 1. Announcement Bar */}
       <div className="bg-espresso px-3 py-2 text-center text-[11px] leading-snug tracking-[0.08em] text-ivory/95 sm:text-xs sm:tracking-[0.12em]">
-        <span>Utsav Heritage Edit • Free Shipping above ₹799 • Use </span>
-        <span className="font-semibold text-gold">WELCOME10</span>
+        <span>Complimentary Pan-India Shipping above ₹799 • Handcrafted Boutique Hair Accessories</span>
       </div>
 
       {/* 2. Sticky Header: Top Navbar + Search Bar directly below */}

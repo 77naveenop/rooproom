@@ -79,7 +79,7 @@ function serializeProduct(product: any) {
 catalogueRouter.get(
   '/home',
   asyncHandler(async (_req, res) => {
-    const [categories, newArrivals, bestSellers, featured] = await Promise.all([
+    const [categories, newArrivalsRaw, bestSellersRaw, featured] = await Promise.all([
       prisma.category.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
@@ -100,11 +100,15 @@ catalogueRouter.get(
         include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
       }),
       prisma.product.findMany({
-        where: { status: 'ACTIVE', isFeatured: true },
-        take: 6,
+        where: { status: 'ACTIVE' },
+        take: 8,
+        orderBy: { createdAt: 'desc' },
         include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
       }),
     ]);
+
+    const newArrivals = newArrivalsRaw.length > 0 ? newArrivalsRaw : featured;
+    const bestSellers = bestSellersRaw.length > 0 ? bestSellersRaw : featured;
 
     res.json({
       categories: categories.map((c) => ({

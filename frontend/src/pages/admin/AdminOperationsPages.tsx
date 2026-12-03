@@ -148,6 +148,14 @@ export function AdminPaymentsPage() {
     queryKey: ['admin-payments'],
     queryFn: () => apiFetch('/admin/payments'),
   });
+  const { data: gwConfig } = useQuery<{
+    paymentMode: 'sandbox' | 'live';
+    razorpayConfigured: boolean;
+    webhookConfigured: boolean;
+  }>({
+    queryKey: ['admin-gateway-config'],
+    queryFn: () => apiFetch('/payments/config'),
+  });
 
   const handleReconcile = async (id: string) => {
     const note = window.prompt('Enter reconciliation or discrepancy investigation note:');
@@ -159,8 +167,30 @@ export function AdminPaymentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-serif text-3xl font-medium">Payments & Reconciliation</h1>
-        <p className="text-xs text-espresso/65">Payments transition to PAID solely via signed gateway webhook verification.</p>
+        <h1 className="font-serif text-3xl font-medium">Payments & Bank Settlement</h1>
+        <p className="text-xs text-espresso/65">Payments transition to PAID solely via signed gateway verification.</p>
+      </div>
+
+      <div className="rounded-2xl border border-gold/50 bg-sand/40 p-5 text-xs leading-relaxed text-espresso/85">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-espresso">
+            Gateway Status:{' '}
+            <span className={gwConfig?.paymentMode === 'live' ? 'text-emerald-800' : 'text-terracotta'}>
+              {gwConfig?.paymentMode === 'live' ? 'LIVE RAZORPAY' : 'SANDBOX TEST MODE (No real money charged)'}
+            </span>
+          </p>
+          <span className="rounded-full bg-white px-3 py-1 font-mono text-[11px]">
+            Razorpay Keys: {gwConfig?.razorpayConfigured ? 'Configured' : 'Not Set'}
+          </span>
+        </div>
+        <p className="mt-2">
+          <strong>Where to add your Bank Account:</strong> For Indian regulatory & PCI-DSS compliance, your business settlement bank account (Account Number, IFSC, PAN/GST) is added inside your{' '}
+          <strong>Razorpay Merchant Dashboard → Account &amp; Settings → Bank Account Details</strong> — never inside website code. Razorpay collects customer UPI / Card / NetBanking funds and settles them directly into your linked bank account.
+        </p>
+        <p className="mt-2">
+          <strong>To go Live:</strong> Add <code className="font-mono">RAZORPAY_KEY_ID</code>, <code className="font-mono">RAZORPAY_KEY_SECRET</code>, <code className="font-mono">RAZORPAY_WEBHOOK_SECRET</code>, and set <code className="font-mono">PAYMENT_MODE=live</code> in Vercel Environment Variables → Redeploy, and register webhook{' '}
+          <code className="font-mono">https://www.rooproom.com/api/v1/payments/webhook</code> (<code className="font-mono">payment.captured</code>) in Razorpay.
+        </p>
       </div>
       <div className="overflow-x-auto rounded-2xl border border-espresso/10 bg-white">
         <table className="w-full text-left text-sm">

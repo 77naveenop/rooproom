@@ -222,12 +222,51 @@ paymentsRouter.post(
       resolvedCustomRequestId = cr.id;
     }
 
-    const gatewayOrderId = `order_${crypto.randomBytes(8).toString('hex')}`;
+    let gatewayOrderId = `order_${crypto.randomBytes(8).toString('hex')}`;
+    let gatewayName = 'razorpay_sandbox';
+
+    if (env.paymentMode === 'live') {
+      if (!env.razorpayKeyId || !env.razorpayKeySecret) {
+        throw new AppError(
+          'Live payment gateway credentials (RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET) are not configured on the server.',
+          503,
+          'GATEWAY_NOT_CONFIGURED'
+        );
+      }
+
+      const auth = Buffer.from(`${env.razorpayKeyId}:${env.razorpayKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${auth}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: Math.round(amount * 100),
+          currency: 'INR',
+          receipt: orderNumber || customRequestId,
+        }),
+      });
+
+      if (!rzpRes.ok) {
+        const errText = await rzpRes.text().catch(() => '');
+        throw new AppError(
+          `Razorpay order creation failed (${rzpRes.status}): ${errText.slice(0, 140)}`,
+          502,
+          'GATEWAY_ORDER_FAILED'
+        );
+      }
+
+      const rzpOrder = (await rzpRes.json()) as { id: string };
+      gatewayOrderId = rzpOrder.id;
+      gatewayName = 'razorpay';
+    }
+
     const payment = await prisma.payment.create({
       data: {
         orderId,
         customRequestId: resolvedCustomRequestId,
-        gateway: env.paymentMode === 'live' && env.razorpayKeyId ? 'razorpay' : 'razorpay_sandbox',
+        gateway: gatewayName,
         gatewayOrderId,
         method,
         amount,
@@ -241,11 +280,66 @@ paymentsRouter.post(
       paymentMode: env.paymentMode,
       gateway: payment.gateway,
       gatewayOrderId: payment.gatewayOrderId,
-      razorpayKeyId: env.razorpayKeyId || null,
+      razorpayKeyId: env.paymentMode === 'live' ? env.razorpayKeyId || null : null,
       amountPaise: Math.round(amount * 100),
       currency: 'INR',
       paymentId: payment.id,
     });
+  })
+);
+
+paymentsRouter.get(
+  '/config',
+  (_req, res) => {
+    res.json({
+      paymentMode: env.paymentMode,
+      razorpayConfigured: Boolean(env.razorpayKeyId && env.razorpayKeySecret),
+      razorpayKeyId: env.paymentMode === 'live' ? env.razorpayKeyId || null : null,
+      webhookConfigured: Boolean(env.razorpayWebhookSecret),
+    });
+  }
+);
+
+paymentsRouter.post(
+  '/verify-razorpay',
+  validateBody(
+    z.object({
+      razorpay_order_id: z.string().min(4),
+      razorpay_payment_id: z.string().min(4),
+      razorpay_signature: z.string().min(10),
+      method: z.enum(['upi', 'card', 'netbanking', 'wallet']).default('upi'),
+    })
+  ),
+  asyncHandler(async (req, res) => {
+    if (!env.razorpayKeySecret) {
+      throw new AppError('Razorpay secret not configured', 503, 'GATEWAY_NOT_CONFIGURED');
+    }
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, method } = req.body;
+    const expectedPayload = `${razorpay_order_id}|${razorpay_payment_id}`;
+    if (!verifyRazorpaySignature(expectedPayload, razorpay_signature, env.razorpayKeySecret)) {
+      throw new ForbiddenError('Invalid Razorpay checkout signature');
+    }
+
+    const payment = await prisma.payment.findUnique({ where: { gatewayOrderId: razorpay_order_id } });
+    if (!payment) throw new NotFoundError('Payment intent not found');
+
+    const outcome = await processVerifiedPaymentWebhook({
+      event: 'payment.verified_checkout',
+      payload: {
+        payment: {
+          entity: {
+            id: razorpay_payment_id,
+            order_id: razorpay_order_id,
+            method,
+            amount: Math.round(Number(payment.amount) * 100),
+            currency: 'INR',
+            status: 'captured',
+          },
+        },
+      },
+    });
+
+    res.json({ ok: true, ...outcome });
   })
 );
 

@@ -11,6 +11,23 @@ import {
 import { useState } from 'react';
 import { apiFetch, formatINR } from '../lib/api';
 
+declare global {
+  interface Window {
+    Razorpay?: any;
+  }
+}
+
+function loadRazorpayCheckoutScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 type PayMethod = 'upi' | 'card' | 'netbanking';
 
 const UPI_APPS = [
@@ -52,6 +69,15 @@ export function PaymentGatewayPage() {
     queryKey: ['pay-order', orderNumber],
     queryFn: () => apiFetch(`/orders/${orderNumber}`),
     enabled: Boolean(orderNumber),
+  });
+
+  const { data: payConfig } = useQuery<{
+    paymentMode: 'sandbox' | 'live';
+    razorpayConfigured: boolean;
+    razorpayKeyId: string | null;
+  }>({
+    queryKey: ['payments-config'],
+    queryFn: () => apiFetch('/payments/config'),
   });
 
   // UPI state
@@ -132,16 +158,71 @@ export function PaymentGatewayPage() {
       let gatewayOrderId =
         gatewayOrderIdParam ||
         order?.payments?.find((p: any) => p.status === 'PENDING')?.gatewayOrderId;
+      let paymentMode = payConfig?.paymentMode || 'sandbox';
+      let razorpayKeyId = payConfig?.razorpayKeyId || null;
 
       if (!gatewayOrderId) {
-        const intent = await apiFetch<{ gatewayOrderId: string }>('/payments/create-intent', {
+        const intent = await apiFetch<{
+          gatewayOrderId: string;
+          paymentMode: 'sandbox' | 'live';
+          razorpayKeyId: string | null;
+        }>('/payments/create-intent', {
           method: 'POST',
           body: JSON.stringify({ orderNumber, method }),
         });
         gatewayOrderId = intent.gatewayOrderId;
+        paymentMode = intent.paymentMode;
+        razorpayKeyId = intent.razorpayKeyId;
       }
 
-      // Only send gatewayOrderId and method — card/bank credentials NEVER leave the browser
+      if (paymentMode === 'live' && razorpayKeyId) {
+        const loaded = await loadRazorpayCheckoutScript();
+        if (!loaded || !window.Razorpay) {
+          throw new Error('Unable to load Razorpay Checkout. Please check your internet connection.');
+        }
+
+        const rzp = new window.Razorpay({
+          key: razorpayKeyId,
+          amount: Math.round(Number(order.totalAmount) * 100),
+          currency: 'INR',
+          name: 'ROOPROOM',
+          description: `Order ${order.orderNumber}`,
+          order_id: gatewayOrderId,
+          prefill: {
+            name: order.customerName,
+            email: order.customerEmail,
+            contact: order.customerPhone,
+            ...(method === 'upi' && upiApp === 'upi_id' && upiId ? { vpa: upiId } : {}),
+            method,
+          },
+          theme: { color: '#8B6255' },
+          handler: async (response: {
+            razorpay_order_id: string;
+            razorpay_payment_id: string;
+            razorpay_signature: string;
+          }) => {
+            try {
+              await apiFetch('/payments/verify-razorpay', {
+                method: 'POST',
+                body: JSON.stringify({ ...response, method }),
+              });
+              navigate(`/order-confirmed/${orderNumber}`, { replace: true });
+            } catch (err: any) {
+              setPayErr(err.message || 'Payment verification failed.');
+              setProcessing(false);
+            }
+          },
+          modal: {
+            ondismiss: () => {
+              setProcessing(false);
+            },
+          },
+        });
+        rzp.open();
+        return;
+      }
+
+      // Sandbox mode: verifies via server HMAC-SHA256 webhook pipeline (no real money charged)
       await apiFetch('/payments/sandbox-confirm', {
         method: 'POST',
         body: JSON.stringify({ gatewayOrderId, method }),
@@ -150,7 +231,6 @@ export function PaymentGatewayPage() {
       navigate(`/order-confirmed/${orderNumber}`, { replace: true });
     } catch (err: any) {
       setPayErr(err.message || 'Payment verification failed. Please try again.');
-    } finally {
       setProcessing(false);
     }
   };
@@ -184,15 +264,23 @@ export function PaymentGatewayPage() {
     );
   }
 
+  const isLiveMode = payConfig?.paymentMode === 'live' && Boolean(payConfig?.razorpayKeyId);
   const activeUpiName = UPI_APPS.find((a) => a.id === upiApp)?.name || 'UPI App';
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      {!isLiveMode ? (
+        <div className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          <strong>Sandbox Test Mode Active:</strong> No real money is charged or transferred to your bank account yet. To collect real UPI / Card / NetBanking payments into your bank account, complete Razorpay KYC, link your bank account in Razorpay Dashboard, and set <code className="font-mono">PAYMENT_MODE=live</code> in Vercel.
+        </div>
+      ) : null}
+
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-espresso/10 bg-espresso p-5 text-ivory sm:p-6">
         <div>
           <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-gold">
-            <Lock className="h-3.5 w-3.5" /> ROOPROOM Payment Checkout (Sandbox)
+            <Lock className="h-3.5 w-3.5" />{' '}
+            {isLiveMode ? 'ROOPROOM Live Razorpay Checkout' : 'ROOPROOM Sandbox Payment Simulator'}
           </p>
           <h1 className="mt-1 font-serif text-2xl font-medium sm:text-3xl">
             Complete Payment for {order.orderNumber}
@@ -299,7 +387,9 @@ export function PaymentGatewayPage() {
               <ShieldCheck className="h-4 w-4" />
               {processing
                 ? `Verifying ${activeUpiName} Payment...`
-                : `Pay ${formatINR(order.totalAmount)} via ${activeUpiName}`}
+                : isLiveMode
+                  ? `Pay ${formatINR(order.totalAmount)} via ${activeUpiName}`
+                  : `Simulate Sandbox ${activeUpiName} Payment (${formatINR(order.totalAmount)})`}
             </button>
           </div>
         ) : null}
@@ -397,7 +487,9 @@ export function PaymentGatewayPage() {
               <Lock className="h-4 w-4" />
               {processing
                 ? 'Authorizing Card Payment...'
-                : `Proceed to Pay ${formatINR(order.totalAmount)}`}
+                : isLiveMode
+                  ? `Proceed to Pay ${formatINR(order.totalAmount)}`
+                  : `Simulate Sandbox Card Payment (${formatINR(order.totalAmount)})`}
             </button>
           </div>
         ) : null}
@@ -457,7 +549,9 @@ export function PaymentGatewayPage() {
               <Building2 className="h-4 w-4" />
               {processing
                 ? `Connecting to ${selectedBank}...`
-                : `Proceed to ${selectedBank} NetBanking (${formatINR(order.totalAmount)})`}
+                : isLiveMode
+                  ? `Proceed to ${selectedBank} NetBanking (${formatINR(order.totalAmount)})`
+                  : `Simulate Sandbox ${selectedBank} Payment (${formatINR(order.totalAmount)})`}
             </button>
           </div>
         ) : null}

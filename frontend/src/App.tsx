@@ -12,6 +12,8 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CustomisePage } from './pages/CustomisePage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { PaymentGatewayPage } from './pages/PaymentGatewayPage';
+import { OrderConfirmedPage } from './pages/OrderConfirmedPage';
 import { AccountPage } from './pages/AccountPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import { AffiliatePage } from './pages/AffiliatePage';
@@ -103,6 +105,8 @@ export function App() {
                       <Route path="/our-story" element={<OurStoryPage />} />
                       <Route path="/cart" element={<CartPage />} />
                       <Route path="/checkout" element={<CheckoutPage />} />
+                      <Route path="/pay/:orderNumber" element={<PaymentGatewayPage />} />
+                      <Route path="/order-confirmed/:orderNumber" element={<OrderConfirmedPage />} />
                       <Route path="/account" element={<AccountPage />} />
                       <Route path="/login" element={<LoginPage />} />
                       <Route path="/register" element={<RegisterPage />} />

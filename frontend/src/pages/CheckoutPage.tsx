@@ -1,9 +1,9 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Lock, ShieldCheck } from 'lucide-react';
+import { Lock, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, formatINR, getActiveAffiliateCode } from '../lib/api';
@@ -26,7 +26,7 @@ type CheckoutForm = z.infer<typeof checkoutSchema>;
 export function CheckoutPage() {
   const { cart, refreshCart } = useCart();
   const { user } = useAuth();
-  const [confirmedOrder, setConfirmedOrder] = useState<any>(null);
+  const navigate = useNavigate();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
 
@@ -75,59 +75,18 @@ export function CheckoutPage() {
         body: JSON.stringify({ orderNumber: order.orderNumber, method: values.method }),
       });
 
-      if (intent.paymentMode === 'sandbox') {
-        await apiFetch('/payments/sandbox-confirm', {
-          method: 'POST',
-          body: JSON.stringify({ gatewayOrderId: intent.gatewayOrderId, method: values.method }),
-        });
-      }
-
-      const verified = await apiFetch<{ order: any }>(`/orders/${order.orderNumber}`);
-      setConfirmedOrder(verified.order);
       await refreshCart();
+      navigate(
+        `/pay/${order.orderNumber}?method=${values.method}&gatewayOrderId=${encodeURIComponent(
+          intent.gatewayOrderId
+        )}`
+      );
     } catch (err: any) {
       setErrorMsg(err.message);
     } finally {
       setProcessing(false);
     }
   };
-
-  if (confirmedOrder) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <CheckCircle2 className="mx-auto h-14 w-14 text-terracotta" />
-        <p className="mt-4 text-xs uppercase tracking-[0.2em] text-terracotta">Payment Verified via Signed Webhook</p>
-        <h1 className="mt-2 font-serif text-4xl font-medium">Thank You, {confirmedOrder.customerName}</h1>
-        <p className="mt-2 text-sm text-espresso/75">
-          Order <span className="font-semibold text-espresso">{confirmedOrder.orderNumber}</span> is confirmed and queued for Jaipur studio packing.
-        </p>
-
-        <div className="mt-8 rounded-3xl border border-espresso/10 bg-white/85 p-6 text-left text-sm">
-          <div className="flex justify-between border-b border-espresso/10 pb-3">
-            <span>Status</span>
-            <span className="font-semibold text-terracotta">{confirmedOrder.status}</span>
-          </div>
-          <div className="mt-3 space-y-2">
-            {confirmedOrder.items?.map((i: any) => (
-              <div key={i.id} className="flex justify-between">
-                <span>{i.title} × {i.quantity}</span>
-                <span>{formatINR(i.lineTotal)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 flex justify-between border-t border-espresso/10 pt-3 font-semibold">
-            <span>Total Paid</span>
-            <span>{formatINR(confirmedOrder.totalAmount)}</span>
-          </div>
-        </div>
-
-        <div className="mt-8 flex justify-center gap-3">
-          <Link to="/shop" className="btn-secondary">Continue Shopping</Link>
-          {user ? <Link to="/account" className="btn-primary">View My Orders</Link> : null}
-        </div>
-      </div>
-    );
-  }
 
   if (!cart || cart.items.length === 0) {
     return (

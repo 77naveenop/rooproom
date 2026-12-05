@@ -47,8 +47,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* 2. Sticky Header: Top Navbar + Search Bar directly below */}
       <header className="sticky top-0 z-40 border-b border-espresso/10 bg-ivory/95 backdrop-blur-md">
-        {/* Top Navbar: Left (Bag + Desktop Links) | Center (Logo + Small Text) | Right (Login/Register + Sidebar Toggle) */}
-        <div className="mx-auto grid max-w-7xl grid-cols-3 items-center px-3 py-2.5 sm:px-6 lg:px-8">
+        {/* Top Navbar: Left (Bag + Desktop Links) | Center (Official Maroon Brand Logo) | Right (Login/Register + Sidebar Toggle) */}
+        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2 sm:px-6 lg:px-8">
           {/* Left Zone */}
           <div className="flex items-center gap-4">
             <button
@@ -81,9 +81,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex justify-center">
             <Link to="/" className="flex items-center">
               <img
-                src="/images/rooproom-logo-dark.png"
+                src="/images/rooproom-logo-badge.png"
                 alt="RoopRoom — Make Room for Your Roop."
-                className="h-8 w-auto max-w-[150px] object-contain sm:h-10 sm:max-w-[205px]"
+                className="h-9 w-auto rounded-lg object-contain shadow-sm ring-1 ring-gold/30 sm:h-11"
               />
             </Link>
           </div>
@@ -160,9 +160,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between border-b border-espresso/10 pb-4">
               <Link to="/" onClick={() => setSidebarOpen(false)} className="flex items-center">
                 <img
-                  src="/images/rooproom-logo-dark.png"
-                  alt="RoopRoom"
-                  className="h-8 w-auto max-w-[175px] object-contain"
+                  src="/images/rooproom-logo-badge.png"
+                  alt="RoopRoom — Make Room for Your Roop."
+                  className="h-10 w-auto rounded-lg object-contain shadow-sm ring-1 ring-gold/30"
                 />
               </Link>
               <button
@@ -248,9 +248,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div>
             <Link to="/" className="inline-block">
               <img
-                src="/images/rooproom-logo-dark.png"
+                src="/images/rooproom-logo-badge.png"
                 alt="RoopRoom — Make Room for Your Roop."
-                className="h-12 w-auto max-w-[230px] object-contain"
+                className="h-14 w-auto rounded-xl object-contain shadow-sm ring-1 ring-gold/30"
               />
             </Link>
             <p className="mt-4 text-sm leading-relaxed text-espresso/75">

@@ -81,9 +81,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex justify-center">
             <Link to="/" className="flex items-center">
               <img
-                src="/images/rooproom-logo-dark.png"
+                src="/images/rooproom-logo-gold.png"
                 alt="RoopRoom — Make Room for Your Roop."
-                className="h-8 w-auto max-w-[150px] object-contain sm:h-10 sm:max-w-[205px]"
+                className="h-9 w-auto max-w-[155px] object-contain sm:h-11 sm:max-w-[215px]"
               />
             </Link>
           </div>
@@ -160,9 +160,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center justify-between border-b border-espresso/10 pb-4">
               <Link to="/" onClick={() => setSidebarOpen(false)} className="flex items-center">
                 <img
-                  src="/images/rooproom-logo-dark.png"
+                  src="/images/rooproom-logo-gold.png"
                   alt="RoopRoom"
-                  className="h-8 w-auto max-w-[175px] object-contain"
+                  className="h-9 w-auto max-w-[180px] object-contain"
                 />
               </Link>
               <button
@@ -248,9 +248,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div>
             <Link to="/" className="inline-block">
               <img
-                src="/images/rooproom-logo-dark.png"
+                src="/images/rooproom-logo-gold.png"
                 alt="RoopRoom — Make Room for Your Roop."
-                className="h-12 w-auto max-w-[230px] object-contain"
+                className="h-12 w-auto max-w-[235px] object-contain"
               />
             </Link>
             <p className="mt-4 text-sm leading-relaxed text-espresso/75">

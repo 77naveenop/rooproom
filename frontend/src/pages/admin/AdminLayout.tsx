@@ -70,9 +70,9 @@ export function AdminLayout() {
       <div className="flex items-center justify-between border-b border-ivory/10 px-5 py-4">
         <div>
           <img
-            src="/images/rooproom-logo-ivory.png"
+            src="/images/rooproom-logo-gold.png"
             alt="RoopRoom"
-            className="h-9 w-auto object-contain"
+            className="h-10 w-auto object-contain"
           />
           <p className="mt-1.5 text-[10px] uppercase tracking-widest text-gold">Business Control</p>
         </div>

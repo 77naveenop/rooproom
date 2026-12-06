@@ -195,7 +195,7 @@ export function PaymentGatewayPage() {
             ...(method === 'upi' && upiApp === 'upi_id' && upiId ? { vpa: upiId } : {}),
             method,
           },
-          theme: { color: '#8B6255' },
+          theme: { color: '#5D3B86' },
           handler: async (response: {
             razorpay_order_id: string;
             razorpay_payment_id: string;

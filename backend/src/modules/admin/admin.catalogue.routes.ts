@@ -417,6 +417,39 @@ adminCatalogueRouter.post(
   })
 );
 
+adminCatalogueRouter.delete(
+  '/products/:id',
+  requirePermission('products:manage'),
+  asyncHandler(async (req, res) => {
+    const productId = String(req.params.id);
+    const existing = await prisma.product.findUnique({ where: { id: productId } });
+    if (!existing) throw new NotFoundError('Product not found');
+
+    await prisma.$transaction(async (tx) => {
+      await tx.cartItem.deleteMany({ where: { productId } });
+      await tx.orderItem.updateMany({
+        where: { productId },
+        data: { productId: null, variantId: null },
+      });
+      await tx.affiliateLink.updateMany({
+        where: { productId },
+        data: { productId: null },
+      });
+      await tx.product.delete({ where: { id: productId } });
+    });
+
+    await recordAudit({
+      actorUserId: req.user!.id,
+      action: 'PRODUCT_DELETE',
+      entityType: 'Product',
+      entityId: existing.id,
+      beforeJson: existing,
+    });
+    invalidateCatalogueAndDashboardCache();
+    res.json({ deleted: true, id: existing.id });
+  })
+);
+
 adminCatalogueRouter.post(
   '/products/:id/variants',
   requirePermission('products:manage'),

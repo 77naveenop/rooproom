@@ -17,6 +17,7 @@ export function AdminProductsPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DRAFT' | 'ARCHIVED'>('ALL');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -123,25 +124,65 @@ export function AdminProductsPage() {
     }
   };
 
+  const invalidateProductViews = () => {
+    refetch();
+    queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
+    queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['catalogue-home'] });
+    queryClient.invalidateQueries({ queryKey: ['shop-products'] });
+  };
+
   const handleArchive = async (id: string) => {
     await apiFetch(`/admin/products/${id}/archive`, { method: 'POST' });
-    refetch();
+    if (editing?.id === id) setShowForm(false);
+    invalidateProductViews();
+  };
+
+  const handleDelete = async (p: any) => {
+    const confirmed = window.confirm(
+      `Delete "${p.name}" permanently from the website? Historical orders will remain intact.`
+    );
+    if (!confirmed) return;
+    await apiFetch(`/admin/products/${p.id}`, { method: 'DELETE' });
+    if (editing?.id === p.id) setShowForm(false);
+    invalidateProductViews();
   };
 
   const handleToggleStatus = async (p: any) => {
     const next = p.status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE';
     await apiFetch(`/admin/products/${p.id}`, { method: 'PATCH', body: JSON.stringify({ status: next }) });
-    refetch();
+    invalidateProductViews();
   };
+
+  const filteredProducts = (data?.products || []).filter((p) =>
+    statusFilter === 'ALL' ? true : p.status === statusFilter
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-3xl font-medium">Products Catalogue</h1>
-          <p className="text-xs text-espresso/65">Edit prices, descriptions, SKUs, publish state, or archive historical products.</p>
+          <p className="text-xs text-espresso/65">Edit prices, descriptions, SKUs, publish state, archive, or delete products.</p>
         </div>
         <button onClick={openCreate} className="btn-primary py-2">Add Product</button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {(['ALL', 'ACTIVE', 'DRAFT', 'ARCHIVED'] as const).map((st) => (
+          <button
+            key={st}
+            type="button"
+            onClick={() => setStatusFilter(st)}
+            className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+              statusFilter === st
+                ? 'bg-espresso text-ivory'
+                : 'border border-espresso/15 bg-white text-espresso/75 hover:border-terracotta'
+            }`}
+          >
+            {st === 'ALL' ? 'All Products' : st}
+          </button>
+        ))}
       </div>
 
       {showForm ? (
@@ -217,30 +258,116 @@ export function AdminProductsPage() {
             </div>
           </div>
           <textarea required placeholder="Product Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-boutique sm:col-span-2" rows={3} />
-          <div className="flex gap-4 sm:col-span-2">
-            <button type="submit" disabled={uploadingImage || saving} className="btn-primary py-2">
-              {saving ? 'Saving...' : 'Save Product'}
-            </button>
-            <button type="button" onClick={() => setShowForm(false)} className="btn-secondary py-2">Cancel</button>
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" disabled={uploadingImage || saving} className="btn-primary py-2">
+                {saving ? 'Saving...' : 'Save Product'}
+              </button>
+              <button type="button" onClick={() => setShowForm(false)} className="btn-secondary py-2">Cancel</button>
+            </div>
+            {editing ? (
+              <div className="flex flex-wrap gap-2">
+                {editing.status !== 'ARCHIVED' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleArchive(editing.id)}
+                    className="rounded-full border border-espresso/25 px-4 py-2 text-xs font-medium text-espresso hover:bg-sand/50"
+                  >
+                    Archive Product
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatus(editing)}
+                    className="rounded-full border border-espresso/25 px-4 py-2 text-xs font-medium text-espresso hover:bg-sand/50"
+                  >
+                    Restore to Active
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleDelete(editing)}
+                  className="rounded-full border border-red-300 bg-red-50 px-4 py-2 text-xs font-medium text-red-700 hover:bg-red-100"
+                >
+                  Delete Product
+                </button>
+              </div>
+            ) : null}
           </div>
         </form>
       ) : null}
 
-      <div className="overflow-x-auto rounded-2xl border border-espresso/10 bg-white">
+      {/* Mobile Cards */}
+      <div className="space-y-3 md:hidden">
+        {filteredProducts.map((p) => {
+          const totalStock = (p.inventory || []).reduce((s: number, i: any) => s + i.availableQty, 0);
+          return (
+            <div key={p.id} className="rounded-2xl border border-espresso/10 bg-white p-4 space-y-3">
+              <div className="flex items-start gap-3">
+                <img
+                  src={p.images?.[0]?.url || '/images/placeholder.svg'}
+                  alt={p.name}
+                  className="h-14 w-14 shrink-0 rounded-xl border border-espresso/10 object-cover bg-sand/30"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-espresso">{p.name}</p>
+                  <p className="font-mono text-[11px] text-espresso/60">{p.sku} • {p.category?.name || 'Uncategorised'}</p>
+                  <p className="mt-1 text-xs">
+                    {formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong> • Stock: {totalStock}
+                  </p>
+                </div>
+                <button onClick={() => handleToggleStatus(p)} className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-medium">
+                  {p.status}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 border-t border-espresso/10 pt-2.5 text-xs">
+                <button
+                  onClick={() => openEdit(p)}
+                  className="rounded-full border border-espresso/20 px-3 py-1 font-medium text-espresso hover:border-terracotta"
+                >
+                  Edit
+                </button>
+                {p.status !== 'ARCHIVED' ? (
+                  <button
+                    onClick={() => handleArchive(p.id)}
+                    className="rounded-full border border-espresso/20 px-3 py-1 font-medium text-espresso/80 hover:bg-sand/40"
+                  >
+                    Archive
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handleToggleStatus(p)}
+                    className="rounded-full border border-espresso/20 px-3 py-1 font-medium text-espresso hover:bg-sand/40"
+                  >
+                    Restore
+                  </button>
+                )}
+                <button
+                  onClick={() => handleDelete(p)}
+                  className="rounded-full border border-red-300 bg-red-50 px-3 py-1 font-medium text-red-700 hover:bg-red-100"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Table */}
+      <div className="hidden overflow-x-auto rounded-2xl border border-espresso/10 bg-white md:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-espresso/10 bg-sand/40 text-xs uppercase text-espresso/65">
             <tr>
               <th className="p-3.5">Product</th>
-              <th className="p-3.5">SKU</th>
               <th className="p-3.5">Category</th>
-              <th className="p-3.5">Cost / Price</th>
-              <th className="p-3.5">Stock</th>
+              <th className="p-3.5">Price & Stock</th>
               <th className="p-3.5">Status</th>
               <th className="p-3.5">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {data?.products.map((p) => {
+            {filteredProducts.map((p) => {
               const totalStock = (p.inventory || []).reduce((s: number, i: any) => s + i.availableQty, 0);
               return (
                 <tr key={p.id} className="border-b border-espresso/5">
@@ -253,24 +380,51 @@ export function AdminProductsPage() {
                       />
                       <div>
                         <p className="font-medium">{p.name}</p>
+                        <p className="font-mono text-[11px] text-espresso/55">{p.sku}</p>
                         {p.isSampleData ? <span className="text-[10px] text-terracotta">Sample Data</span> : null}
                       </div>
                     </div>
                   </td>
-                  <td className="p-3.5 font-mono text-xs">{p.sku}</td>
                   <td className="p-3.5">{p.category?.name}</td>
-                  <td className="p-3.5">{formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong></td>
-                  <td className="p-3.5">{totalStock}</td>
+                  <td className="p-3.5">
+                    <div>{formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong></div>
+                    <p className="text-xs text-espresso/60">Stock: {totalStock}</p>
+                  </td>
                   <td className="p-3.5">
                     <button onClick={() => handleToggleStatus(p)} className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium">
                       {p.status}
                     </button>
                   </td>
-                  <td className="p-3.5 space-x-2 text-xs">
-                    <button onClick={() => openEdit(p)} className="text-terracotta underline">Edit</button>
-                    {p.status !== 'ARCHIVED' ? (
-                      <button onClick={() => handleArchive(p.id)} className="text-espresso/60 underline">Archive</button>
-                    ) : null}
+                  <td className="p-3.5">
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      <button
+                        onClick={() => openEdit(p)}
+                        className="rounded-full border border-espresso/20 px-2.5 py-1 font-medium text-espresso hover:border-terracotta"
+                      >
+                        Edit
+                      </button>
+                      {p.status !== 'ARCHIVED' ? (
+                        <button
+                          onClick={() => handleArchive(p.id)}
+                          className="rounded-full border border-espresso/20 px-2.5 py-1 font-medium text-espresso/80 hover:bg-sand/40"
+                        >
+                          Archive
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleToggleStatus(p)}
+                          className="rounded-full border border-espresso/20 px-2.5 py-1 font-medium text-espresso hover:bg-sand/40"
+                        >
+                          Restore
+                        </button>
+                      )}
+                      <button
+                        onClick={() => handleDelete(p)}
+                        className="rounded-full border border-red-300 bg-red-50 px-2.5 py-1 font-medium text-red-700 hover:bg-red-100"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );

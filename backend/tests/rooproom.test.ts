@@ -70,7 +70,7 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     expect(shop.status).toBe(200);
     expect(shop.body.items.length).toBeGreaterThanOrEqual(15);
 
-    const first = shop.body.items[0];
+    const first = shop.body.items.find((p: any) => p.variants?.length > 0) || shop.body.items[0];
     sampleProductId = first.id;
     sampleVariantId = first.variants[0].id;
     sampleVariantSku = first.variants[0].sku;
@@ -288,5 +288,18 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
       });
     expect(createdProd.status).toBe(201);
     expect(createdProd.body.product.name).toBe('Gold Plated Ring');
+
+    const createdId = createdProd.body.product.id;
+    const archived = await request(app)
+      .post(`/api/v1/admin/products/${createdId}/archive`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(archived.status).toBe(200);
+    expect(archived.body.product.status).toBe('ARCHIVED');
+
+    const deletedProd = await request(app)
+      .delete(`/api/v1/admin/products/${createdId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(deletedProd.status).toBe(200);
+    expect(deletedProd.body.deleted).toBe(true);
   });
 });

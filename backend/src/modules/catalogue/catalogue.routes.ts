@@ -104,7 +104,7 @@ catalogueRouter.get(
   asyncHandler(async (_req, res) => {
     const cacheKey = 'catalogue:home';
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     if (cached) {
       res.json(cached);
       return;
@@ -154,7 +154,7 @@ catalogueRouter.get(
       bestSellers: bestSellers.map(serializeProduct),
       featured: featured.map(serializeProduct),
     };
-    setCached(cacheKey, payload, 20_000);
+    setCached(cacheKey, payload, 45_000);
     res.json(payload);
   })
 );
@@ -164,7 +164,7 @@ catalogueRouter.get(
   asyncHandler(async (_req, res) => {
     const cacheKey = 'catalogue:categories';
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
     if (cached) {
       res.json(cached);
       return;
@@ -193,6 +193,14 @@ catalogueRouter.get(
 catalogueRouter.get(
   '/products',
   asyncHandler(async (req, res) => {
+    const cacheKey = `catalogue:products:${req.originalUrl}`;
+    const cached = getCached<any>(cacheKey);
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const {
       q,
       category,
@@ -272,7 +280,7 @@ catalogueRouter.get(
       )
     );
 
-    res.json({
+    const payload = {
       items,
       pagination: {
         page: pageNum,
@@ -281,15 +289,26 @@ catalogueRouter.get(
         totalPages: Math.max(1, Math.ceil(total / limitNum)),
       },
       facets: { colors: availableColors },
-    });
+    };
+    setCached(cacheKey, payload, 45_000);
+    res.json(payload);
   })
 );
 
 catalogueRouter.get(
   '/products/:slug',
   asyncHandler(async (req, res) => {
+    const slug = String(req.params.slug);
+    const cacheKey = `catalogue:detail:${slug}`;
+    const cached = getCached<any>(cacheKey);
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const product = await prisma.product.findFirst({
-      where: { slug: String(req.params.slug), status: 'ACTIVE' },
+      where: { slug, status: 'ACTIVE' },
       include: {
         category: true,
         images: true,
@@ -317,7 +336,7 @@ catalogueRouter.get(
       include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
     });
 
-    res.json({
+    const payload = {
       product: {
         ...serializeProduct(product),
         reviews: product.reviews.map((r) => ({
@@ -330,7 +349,9 @@ catalogueRouter.get(
         })),
       },
       related: related.map(serializeProduct),
-    });
+    };
+    setCached(cacheKey, payload, 45_000);
+    res.json(payload);
   })
 );
 

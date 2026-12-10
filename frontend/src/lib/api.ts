@@ -117,6 +117,39 @@ export async function apiFetch<T = any>(
   return res.text() as unknown as T;
 }
 
+export function readLocalCache<T>(key: string, maxAgeMs = 10 * 60 * 1000): T | undefined {
+  try {
+    const raw = localStorage.getItem(`rr_cache_${key}`);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw) as { ts: number; data: T };
+    if (Date.now() - parsed.ts > maxAgeMs) return undefined;
+    return parsed.data;
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeLocalCache<T>(key: string, data: T): void {
+  try {
+    localStorage.setItem(`rr_cache_${key}`, JSON.stringify({ ts: Date.now(), data }));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export async function publicFetch<T = any>(path: string, cacheKey?: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody?.error?.message || `Request failed (${res.status})`);
+  }
+  const data = (await res.json()) as T;
+  if (cacheKey) {
+    writeLocalCache(cacheKey, data);
+  }
+  return data;
+}
+
 export function formatINR(value: number | string): string {
   const num = Number(value || 0);
   return new Intl.NumberFormat('en-IN', {

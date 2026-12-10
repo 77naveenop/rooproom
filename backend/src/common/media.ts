@@ -56,6 +56,32 @@ export function ensureMediaTable(): Promise<void> {
   return mediaTableReady;
 }
 
+const mediaMemoryCache = new Map<string, { id: string; mimeType: string; data: Buffer }>();
+const MAX_MEDIA_CACHE_ENTRIES = 40;
+const MAX_MEDIA_CACHE_BYTES = 8 * 1024 * 1024;
+let currentMediaCacheBytes = 0;
+
+function cacheMediaEntry(entry: { id: string; mimeType: string; data: Buffer }) {
+  if (entry.data.byteLength > 1024 * 1024) return;
+  const existing = mediaMemoryCache.get(entry.id);
+  if (existing) {
+    mediaMemoryCache.delete(entry.id);
+    currentMediaCacheBytes -= existing.data.byteLength;
+  }
+  while (
+    mediaMemoryCache.size >= MAX_MEDIA_CACHE_ENTRIES ||
+    currentMediaCacheBytes + entry.data.byteLength > MAX_MEDIA_CACHE_BYTES
+  ) {
+    const oldestKey = mediaMemoryCache.keys().next().value;
+    if (!oldestKey) break;
+    const evicted = mediaMemoryCache.get(oldestKey);
+    mediaMemoryCache.delete(oldestKey);
+    if (evicted) currentMediaCacheBytes -= evicted.data.byteLength;
+  }
+  mediaMemoryCache.set(entry.id, entry);
+  currentMediaCacheBytes += entry.data.byteLength;
+}
+
 export async function saveUploadedMedia(params: {
   filename: string;
   mimeType: string;
@@ -71,6 +97,8 @@ export async function saveUploadedMedia(params: {
     VALUES (${id}, ${cleanName}, ${params.mimeType}, ${sizeBytes}, ${params.buffer})
   `;
 
+  cacheMediaEntry({ id, mimeType: params.mimeType, data: params.buffer });
+
   return {
     id,
     url: `/api/v1/catalogue/media/${id}`,
@@ -84,6 +112,9 @@ export async function getUploadedMediaById(id: string): Promise<{
   mimeType: string;
   data: Buffer;
 } | null> {
+  const mem = mediaMemoryCache.get(id);
+  if (mem) return mem;
+
   await ensureMediaTable();
   const rows = await prisma.$queryRaw<
     Array<{ id: string; mime_type: string; data: Uint8Array | Buffer }>
@@ -96,9 +127,11 @@ export async function getUploadedMediaById(id: string): Promise<{
 
   if (!rows || rows.length === 0) return null;
   const row = rows[0];
-  return {
+  const result = {
     id: row.id,
     mimeType: row.mime_type,
     data: Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data),
   };
+  cacheMediaEntry(result);
+  return result;
 }

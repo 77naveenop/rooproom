@@ -77,22 +77,23 @@ export function ProductCard({
   };
 
   return (
-    <div className="group flex flex-col overflow-hidden rounded-2xl border border-espresso/10 bg-white/80 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-soft">
-      <Link to={`/products/${product.slug}`} className="relative aspect-[4/5] overflow-hidden bg-sand/40">
+    <div className="group flex flex-col overflow-hidden rounded-xl border border-espresso/10 bg-white/85 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-soft sm:rounded-2xl">
+      <Link to={`/products/${product.slug}`} className="relative aspect-[5/4] overflow-hidden bg-sand/40 sm:aspect-[4/5]">
         <img
           src={imgUrl}
           alt={product.name}
           loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
-        <div className="absolute left-3 top-3 flex flex-col gap-1.5">
+        <div className="absolute left-1.5 top-1.5 flex flex-col gap-1 sm:left-3 sm:top-3 sm:gap-1.5">
           {product.discountPercent && product.discountPercent > 0 ? (
-            <span className="rounded-full bg-terracotta px-2.5 py-0.5 text-[11px] font-medium text-ivory">
+            <span className="rounded-full bg-terracotta px-1.5 py-0.5 text-[9px] font-medium text-ivory sm:px-2.5 sm:text-[11px]">
               {product.discountPercent}% OFF
             </span>
           ) : null}
           {!product.inStock ? (
-            <span className="rounded-full bg-espresso/80 px-2.5 py-0.5 text-[11px] font-medium text-ivory">
+            <span className="rounded-full bg-espresso/80 px-1.5 py-0.5 text-[9px] font-medium text-ivory sm:px-2.5 sm:text-[11px]">
               Sold Out
             </span>
           ) : null}
@@ -101,50 +102,50 @@ export function ProductCard({
           type="button"
           onClick={handleWishlist}
           aria-label="Save to wishlist"
-          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-ivory/90 text-espresso shadow-sm transition hover:bg-rose/40"
+          className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-ivory/90 text-espresso shadow-sm transition hover:bg-rose/40 sm:right-3 sm:top-3 sm:h-9 sm:w-9"
         >
-          <Heart className={`h-4 w-4 ${wishlisted ? 'fill-terracotta text-terracotta' : ''}`} />
+          <Heart className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${wishlisted ? 'fill-terracotta text-terracotta' : ''}`} />
         </button>
       </Link>
 
-      <div className="flex flex-1 flex-col justify-between p-4">
+      <div className="flex flex-1 flex-col justify-between p-2 sm:p-4">
         <div>
           {product.category ? (
-            <p className="text-[11px] uppercase tracking-[0.14em] text-terracotta">
+            <p className="truncate text-[9px] uppercase tracking-[0.1em] text-terracotta sm:text-[11px] sm:tracking-[0.14em]">
               {product.category.name}
             </p>
           ) : null}
           <Link
             to={`/products/${product.slug}`}
-            className="mt-1 block font-serif text-xl font-medium leading-snug text-espresso transition group-hover:text-terracotta"
+            className="mt-0.5 block font-serif text-sm font-medium leading-tight text-espresso line-clamp-1 transition group-hover:text-terracotta sm:mt-1 sm:text-xl sm:leading-snug sm:line-clamp-none"
           >
             {product.name}
           </Link>
 
           {product.variants.length > 0 ? (
-            <div className="mt-2 flex items-center gap-1.5">
+            <div className="mt-1 flex items-center gap-1 sm:mt-2 sm:gap-1.5">
               {product.variants.slice(0, 4).map((v) => (
                 <span
                   key={v.id}
                   title={v.colorName}
-                  className="h-3.5 w-3.5 rounded-full border border-espresso/20"
-                  style={{ backgroundColor: v.colorHex || '#EAE2D8' }}
+                  className="h-2.5 w-2.5 rounded-full border border-espresso/20 sm:h-3.5 sm:w-3.5"
+                  style={{ backgroundColor: v.colorHex || '#DFCFF3' }}
                 />
               ))}
               {product.variants.length > 4 ? (
-                <span className="text-[11px] text-espresso/60">+{product.variants.length - 4}</span>
+                <span className="text-[9px] text-espresso/60 sm:text-[11px]">+{product.variants.length - 4}</span>
               ) : null}
             </div>
           ) : null}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-2 pt-2">
-          <div className="flex items-baseline gap-2">
-            <span className="text-base font-semibold text-espresso">
+        <div className="mt-1.5 flex items-center justify-between gap-1.5 pt-1 sm:mt-4 sm:gap-2 sm:pt-2">
+          <div className="flex items-baseline gap-1 sm:gap-2">
+            <span className="text-xs font-semibold text-espresso sm:text-base">
               {formatINR(product.sellingPrice)}
             </span>
             {product.compareAtPrice && product.compareAtPrice > product.sellingPrice ? (
-              <span className="text-xs text-espresso/45 line-through">
+              <span className="text-[10px] text-espresso/45 line-through sm:text-xs">
                 {formatINR(product.compareAtPrice)}
               </span>
             ) : null}
@@ -154,10 +155,11 @@ export function ProductCard({
             type="button"
             disabled={!product.inStock || adding}
             onClick={handleQuickAdd}
-            className="inline-flex items-center gap-1.5 rounded-full border border-espresso/20 bg-ivory px-3.5 py-1.5 text-xs font-medium text-espresso transition hover:border-espresso hover:bg-espresso hover:text-ivory disabled:opacity-40"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-espresso/20 bg-ivory px-2 py-1 text-[10px] font-medium text-espresso transition hover:border-espresso hover:bg-espresso hover:text-ivory disabled:opacity-40 sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-xs"
           >
-            <ShoppingBag className="h-3.5 w-3.5" />
-            {adding ? 'Adding...' : 'Quick Add'}
+            <ShoppingBag className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+            <span className="sm:hidden">{adding ? '...' : 'Add'}</span>
+            <span className="hidden sm:inline">{adding ? 'Adding...' : 'Quick Add'}</span>
           </button>
         </div>
       </div>

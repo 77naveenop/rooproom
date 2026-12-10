@@ -345,9 +345,9 @@ export function ProductDetailPage() {
 
       {/* Related Products */}
       {data.related.length > 0 ? (
-        <section className="mt-16">
+        <section className="mt-12 sm:mt-16">
           <h2 className="font-serif text-3xl font-medium">Pair It With</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-5 lg:grid-cols-4 lg:gap-6">
             {data.related.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
@@ -356,9 +356,9 @@ export function ProductDetailPage() {
       ) : null}
 
       {recentlyViewed.length > 0 ? (
-        <section className="mt-16">
+        <section className="mt-12 sm:mt-16">
           <h2 className="font-serif text-3xl font-medium">Recently Viewed</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-5 lg:grid-cols-4 lg:gap-6">
             {recentlyViewed.map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}

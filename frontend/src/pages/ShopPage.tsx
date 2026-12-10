@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { publicFetch, readLocalCache } from '../lib/api';
 import { ProductCard, ProductSummary } from '../components/ProductCard';
 
 interface ShopResponse {
@@ -34,8 +34,12 @@ export function ShopPage() {
 
   const { data: categoriesData } = useQuery<{ categories: Array<{ id: string; name: string; slug: string }> }>({
     queryKey: ['categories'],
-    queryFn: () => apiFetch('/catalogue/categories'),
+    queryFn: () => publicFetch('/catalogue/categories', 'categories'),
+    placeholderData: () => readLocalCache('categories'),
   });
+
+  const isDefaultShopView =
+    !q && category === 'all' && sort === 'newest' && !color && !inStock && !minPrice && !maxPrice && page === 1;
 
   const { data, isLoading } = useQuery<ShopResponse>({
     queryKey: ['shop-products', q, category, sort, color, inStock, minPrice, maxPrice, page],
@@ -51,8 +55,13 @@ export function ShopPage() {
         page: String(page),
         limit: '12',
       });
-      return apiFetch(`/catalogue/products?${params.toString()}`);
+      return publicFetch(
+        `/catalogue/products?${params.toString()}`,
+        isDefaultShopView ? 'shop_default' : undefined
+      );
     },
+    placeholderData: (prev) =>
+      prev ?? (isDefaultShopView ? readLocalCache<ShopResponse>('shop_default') : undefined),
   });
 
   const FilterPanel = (
@@ -198,9 +207,9 @@ export function ShopPage() {
 
         <div className="min-w-0 lg:col-span-9">
           {isLoading ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-3 lg:gap-6">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-sand/60" />
+                <div key={i} className="aspect-[5/4] animate-pulse rounded-xl bg-sand/60 sm:aspect-[4/5] sm:rounded-2xl" />
               ))}
             </div>
           ) : !data || data.items.length === 0 ? (
@@ -217,7 +226,7 @@ export function ShopPage() {
             </div>
           ) : (
             <>
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-5 lg:grid-cols-3 lg:gap-6">
                 {data.items.map((p) => (
                   <ProductCard key={p.id} product={p} />
                 ))}

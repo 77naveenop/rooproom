@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, Instagram, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, publicFetch, readLocalCache, writeLocalCache } from '../lib/api';
 import { ProductCard, ProductSummary } from '../components/ProductCard';
 
 interface HomePayload {
@@ -21,7 +21,19 @@ interface HomePayload {
 export function HomePage() {
   const { data, isLoading, error } = useQuery<HomePayload>({
     queryKey: ['catalogue-home'],
-    queryFn: () => apiFetch('/catalogue/home'),
+    queryFn: async () => {
+      const pre = (window as any).__RR_HOME_PREFETCH;
+      if (pre) {
+        delete (window as any).__RR_HOME_PREFETCH;
+        const resolved = await pre;
+        if (resolved) {
+          writeLocalCache('home', resolved);
+          return resolved;
+        }
+      }
+      return publicFetch<HomePayload>('/catalogue/home', 'home');
+    },
+    placeholderData: () => readLocalCache<HomePayload>('home'),
   });
 
   const [email, setEmail] = useState('');
@@ -97,11 +109,11 @@ export function HomePage() {
       </section>
 
       {/* Shop by Category */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <section className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-16 lg:px-8">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Curated Essentials</p>
-            <h2 className="mt-1 font-serif text-4xl font-medium text-espresso">Shop by Category</h2>
+            <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">Shop by Category</h2>
           </div>
           <Link to="/shop" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
             View Full Catalogue <ArrowRight className="h-4 w-4" />
@@ -109,9 +121,9 @@ export function HomePage() {
         </div>
 
         {isLoading ? (
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-sand/70" />
+              <div key={i} className="aspect-[5/4] animate-pulse rounded-xl bg-sand/70 sm:aspect-[4/5] sm:rounded-2xl" />
             ))}
           </div>
         ) : error ? (
@@ -119,14 +131,14 @@ export function HomePage() {
             Unable to load boutique catalogue right now. Please ensure the backend server is running.
           </div>
         ) : (
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
             {data?.categories.map((cat) => (
               <Link
                 key={cat.id}
                 to={`/shop?category=${cat.slug}`}
-                className="group relative overflow-hidden rounded-2xl border border-espresso/10 bg-white/80 transition hover:-translate-y-0.5 hover:shadow-soft"
+                className="group relative overflow-hidden rounded-xl border border-espresso/10 bg-white/80 transition hover:-translate-y-0.5 hover:shadow-soft sm:rounded-2xl"
               >
-                <div className="aspect-[4/5] overflow-hidden bg-sand/40">
+                <div className="aspect-[5/4] overflow-hidden bg-sand/40 sm:aspect-[4/5]">
                   <img
                     src={cat.imageUrl || '/images/placeholder.svg'}
                     alt={cat.name}
@@ -145,19 +157,19 @@ export function HomePage() {
       </section>
 
       {/* New Arrivals */}
-      <section className="bg-sand/45 py-16">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <section className="bg-sand/45 py-10 sm:py-16">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
             <div>
               <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Fresh from the Atelier</p>
-              <h2 className="mt-1 font-serif text-4xl font-medium text-espresso">New Arrivals</h2>
+              <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">New Arrivals</h2>
             </div>
             <Link to="/shop?sort=newest" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
               Explore New In <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {data?.newArrivals.slice(0, 4).map((p) => (
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6 [&>*:nth-child(n+5)]:lg:hidden">
+            {data?.newArrivals.slice(0, 6).map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
@@ -165,18 +177,18 @@ export function HomePage() {
       </section>
 
       {/* Best Sellers */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <section className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-16 lg:px-8">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
           <div>
             <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Most Loved</p>
-            <h2 className="mt-1 font-serif text-4xl font-medium text-espresso">Best Sellers</h2>
+            <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">Best Sellers</h2>
           </div>
           <Link to="/shop?sort=best_selling" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
             Shop Favourites <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
-        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {data?.bestSellers.slice(0, 4).map((p) => (
+        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6 [&>*:nth-child(n+5)]:lg:hidden">
+          {data?.bestSellers.slice(0, 6).map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>

@@ -6,6 +6,8 @@ import { asyncHandler } from '../../common/middleware/errorHandler';
 import { validateBody } from '../../common/middleware/validate';
 import { NotFoundError } from '../../common/errors';
 import { env } from '../../config/env';
+import { getCached, setCached } from '../../common/cache';
+import { getUploadedMediaById } from '../../common/media';
 
 export const catalogueRouter = Router();
 
@@ -77,8 +79,37 @@ function serializeProduct(product: any) {
 }
 
 catalogueRouter.get(
+  '/media/:id',
+  asyncHandler(async (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!id) throw new NotFoundError('Media not found');
+    const etag = `"${id}"`;
+    if (req.headers['if-none-match'] === etag) {
+      res.status(304).end();
+      return;
+    }
+    const media = await getUploadedMediaById(id);
+    if (!media) {
+      throw new NotFoundError('Media not found');
+    }
+    res.setHeader('Content-Type', media.mimeType);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('ETag', etag);
+    res.send(media.data);
+  })
+);
+
+catalogueRouter.get(
   '/home',
   asyncHandler(async (_req, res) => {
+    const cacheKey = 'catalogue:home';
+    const cached = getCached<any>(cacheKey);
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const [categories, newArrivalsRaw, bestSellersRaw, featured] = await Promise.all([
       prisma.category.findMany({
         where: { isActive: true },
@@ -110,7 +141,7 @@ catalogueRouter.get(
     const newArrivals = newArrivalsRaw.length > 0 ? newArrivalsRaw : featured;
     const bestSellers = bestSellersRaw.length > 0 ? bestSellersRaw : featured;
 
-    res.json({
+    const payload = {
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
@@ -122,19 +153,29 @@ catalogueRouter.get(
       newArrivals: newArrivals.map(serializeProduct),
       bestSellers: bestSellers.map(serializeProduct),
       featured: featured.map(serializeProduct),
-    });
+    };
+    setCached(cacheKey, payload, 20_000);
+    res.json(payload);
   })
 );
 
 catalogueRouter.get(
   '/categories',
   asyncHandler(async (_req, res) => {
+    const cacheKey = 'catalogue:categories';
+    const cached = getCached<any>(cacheKey);
+    res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const categories = await prisma.category.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
       include: { _count: { select: { products: { where: { status: 'ACTIVE' } } } } },
     });
-    res.json({
+    const payload = {
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
@@ -143,7 +184,9 @@ catalogueRouter.get(
         imageUrl: c.imageUrl,
         productCount: c._count.products,
       })),
-    });
+    };
+    setCached(cacheKey, payload, 30_000);
+    res.json(payload);
   })
 );
 

@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Upload, Image as ImageIcon } from 'lucide-react';
 import { useState } from 'react';
 import { apiFetch, formatINR } from '../../lib/api';
+import { uploadAdminImage } from '../../lib/imageUpload';
 
 export function AdminProductsPage() {
+  const queryClient = useQueryClient();
   const { data, refetch } = useQuery<{ products: any[] }>({
     queryKey: ['admin-products'],
     queryFn: () => apiFetch('/admin/products'),
@@ -14,6 +17,9 @@ export function AdminProductsPage() {
 
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<any>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     sku: '',
     name: '',
@@ -34,6 +40,7 @@ export function AdminProductsPage() {
 
   const openCreate = () => {
     setEditing(null);
+    setUploadError(null);
     setForm({
       sku: `RR-NEW-${Math.floor(100 + Math.random() * 899)}`,
       name: '',
@@ -56,6 +63,7 @@ export function AdminProductsPage() {
 
   const openEdit = (p: any) => {
     setEditing(p);
+    setUploadError(null);
     setForm({
       sku: p.sku,
       name: p.name,
@@ -76,20 +84,42 @@ export function AdminProductsPage() {
     setShowForm(true);
   };
 
+  const handlePictureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadError(null);
+    setUploadingImage(true);
+    try {
+      const res = await uploadAdminImage(file);
+      setForm((prev) => ({ ...prev, imageUrl: res.url }));
+    } catch (err: any) {
+      setUploadError(err?.message || 'Could not upload image. Please try another photo.');
+    } finally {
+      setUploadingImage(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      ...form,
-      slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
-    };
-    if (editing) {
-      await apiFetch(`/admin/products/${editing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-    } else {
-      await apiFetch('/admin/products', { method: 'POST', body: JSON.stringify(payload) });
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+        compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
+      };
+      if (editing) {
+        await apiFetch(`/admin/products/${editing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+      } else {
+        await apiFetch('/admin/products', { method: 'POST', body: JSON.stringify(payload) });
+      }
+      setShowForm(false);
+      refetch();
+      queryClient.invalidateQueries({ queryKey: ['catalogue-home'] });
+    } finally {
+      setSaving(false);
     }
-    setShowForm(false);
-    refetch();
   };
 
   const handleArchive = async (id: string) => {
@@ -128,10 +158,58 @@ export function AdminProductsPage() {
           {!editing ? (
             <input type="number" placeholder="Initial Stock" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} className="input-boutique" />
           ) : null}
-          <input placeholder="Image URL" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} className="input-boutique sm:col-span-2" />
+          <div className="space-y-2 rounded-xl border border-espresso/15 bg-sand/20 p-4 sm:col-span-2">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-espresso/75">
+              Product Picture
+            </label>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-espresso/15 bg-white">
+                {form.imageUrl ? (
+                  <img
+                    src={form.imageUrl}
+                    alt={form.name || 'Product preview'}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-espresso/35">
+                    <ImageIcon className="h-6 w-6" />
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="btn-secondary cursor-pointer py-2 px-4 text-xs">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingImage ? 'Uploading Photo...' : 'Upload Photo from Device'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePictureUpload}
+                      disabled={uploadingImage}
+                      className="hidden"
+                    />
+                  </label>
+                  <span className="text-[11px] text-espresso/60">
+                    JPEG, PNG, WEBP (auto-optimised for fast loading)
+                  </span>
+                </div>
+                {uploadError ? (
+                  <p className="text-xs text-red-700">{uploadError}</p>
+                ) : null}
+                <input
+                  placeholder="Or paste an image URL (https://...)"
+                  value={form.imageUrl}
+                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  className="input-boutique text-xs"
+                />
+              </div>
+            </div>
+          </div>
           <textarea required placeholder="Product Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-boutique sm:col-span-2" rows={3} />
           <div className="flex gap-4 sm:col-span-2">
-            <button type="submit" className="btn-primary py-2">Save Product</button>
+            <button type="submit" disabled={uploadingImage || saving} className="btn-primary py-2">
+              {saving ? 'Saving...' : 'Save Product'}
+            </button>
             <button type="button" onClick={() => setShowForm(false)} className="btn-secondary py-2">Cancel</button>
           </div>
         </form>
@@ -156,8 +234,17 @@ export function AdminProductsPage() {
               return (
                 <tr key={p.id} className="border-b border-espresso/5">
                   <td className="p-3.5">
-                    <p className="font-medium">{p.name}</p>
-                    {p.isSampleData ? <span className="text-[10px] text-terracotta">Sample Data</span> : null}
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={p.images?.[0]?.url || '/images/placeholder.svg'}
+                        alt={p.name}
+                        className="h-10 w-10 shrink-0 rounded-lg border border-espresso/10 object-cover bg-sand/30"
+                      />
+                      <div>
+                        <p className="font-medium">{p.name}</p>
+                        {p.isSampleData ? <span className="text-[10px] text-terracotta">Sample Data</span> : null}
+                      </div>
+                    </div>
                   </td>
                   <td className="p-3.5 font-mono text-xs">{p.sku}</td>
                   <td className="p-3.5">{p.category?.name}</td>
@@ -191,6 +278,21 @@ export function AdminCategoriesPage() {
   });
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [uploadingCatImg, setUploadingCatImg] = useState(false);
+
+  const handleCatUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingCatImg(true);
+    try {
+      const res = await uploadAdminImage(file);
+      setImageUrl(res.url);
+    } finally {
+      setUploadingCatImg(false);
+      e.target.value = '';
+    }
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,24 +302,35 @@ export function AdminCategoriesPage() {
         name,
         slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         description,
+        ...(imageUrl ? { imageUrl } : {}),
       }),
     });
     setName('');
     setDescription('');
+    setImageUrl('');
     refetch();
   };
 
   return (
     <div className="space-y-6">
       <h1 className="font-serif text-3xl font-medium">Categories</h1>
-      <form onSubmit={handleCreate} className="flex flex-wrap gap-3 rounded-2xl border border-espresso/10 bg-white p-5">
-        <input required placeholder="Category Name" value={name} onChange={(e) => setName(e.target.value)} className="input-boutique sm:w-56" />
-        <input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="input-boutique flex-1" />
-        <button type="submit" className="btn-primary py-2">Add Category</button>
+      <form onSubmit={handleCreate} className="flex flex-wrap items-center gap-3 rounded-2xl border border-espresso/10 bg-white p-5">
+        <input required placeholder="Category Name" value={name} onChange={(e) => setName(e.target.value)} className="input-boutique sm:w-48" />
+        <input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} className="input-boutique flex-1 min-w-[180px]" />
+        <label className="btn-secondary cursor-pointer py-2 px-3.5 text-xs">
+          <Upload className="h-3.5 w-3.5" />
+          {uploadingCatImg ? 'Uploading...' : imageUrl ? 'Photo Ready' : 'Upload Photo'}
+          <input type="file" accept="image/*" onChange={handleCatUpload} disabled={uploadingCatImg} className="hidden" />
+        </label>
+        <input placeholder="Or image URL" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="input-boutique sm:w-48" />
+        <button type="submit" disabled={uploadingCatImg} className="btn-primary py-2">Add Category</button>
       </form>
       <div className="grid gap-4 sm:grid-cols-3">
         {data?.categories.map((c) => (
           <div key={c.id} className="rounded-2xl border border-espresso/10 bg-white p-5">
+            {c.imageUrl ? (
+              <img src={c.imageUrl} alt={c.name} className="mb-3 h-28 w-full rounded-xl object-cover bg-sand/30" />
+            ) : null}
             <h3 className="font-serif text-2xl">{c.name}</h3>
             <p className="text-xs text-terracotta">/{c.slug} • {c._count?.products || 0} products</p>
             <p className="mt-2 text-xs text-espresso/75">{c.description}</p>

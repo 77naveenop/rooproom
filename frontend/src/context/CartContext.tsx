@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { apiFetch, getActiveAffiliateCode } from '../lib/api';
+import { apiFetch, getAccessToken, getActiveAffiliateCode } from '../lib/api';
 
 export interface CartItem {
   id: string;
@@ -66,7 +66,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    refreshCart();
+    // Skip redundant empty-cart DB roundtrip on first visit when no cart session or login exists yet
+    const hasCartSession = Boolean(localStorage.getItem('rooproom_cart_session'));
+    const isLoggedIn = Boolean(getAccessToken());
+    if (hasCartSession || isLoggedIn) {
+      refreshCart();
+    }
   }, []);
 
   const addToCart = async (payload: {

@@ -6,8 +6,15 @@ import { validateBody } from '../../common/middleware/validate';
 import { requirePermission } from '../../common/middleware/auth';
 import { recordAudit } from '../../common/audit';
 import { AppError, NotFoundError } from '../../common/errors';
+import { getCached, setCached, invalidateCacheByPrefix } from '../../common/cache';
+import { productImageUploadMiddleware, saveUploadedMedia } from '../../common/media';
 
 export const adminCatalogueRouter = Router();
+
+function invalidateCatalogueAndDashboardCache() {
+  invalidateCacheByPrefix('catalogue:');
+  invalidateCacheByPrefix('admin-dash:');
+}
 
 function getDateRange(preset?: string, from?: string, to?: string): { start: Date; end: Date } {
   const now = new Date();
@@ -32,6 +39,13 @@ adminCatalogueRouter.get(
   requirePermission('dashboard:read'),
   asyncHandler(async (req, res) => {
     const { preset = '30d', from, to } = req.query as Record<string, string>;
+    const dashCacheKey = `admin-dash:${preset}:${from || ''}:${to || ''}`;
+    const cachedDash = getCached<any>(dashCacheKey);
+    if (cachedDash) {
+      res.json(cachedDash);
+      return;
+    }
+
     const { start, end } = getDateRange(preset, from, to);
 
     const [
@@ -45,20 +59,41 @@ adminCatalogueRouter.get(
     ] = await Promise.all([
       prisma.order.findMany({
         where: { placedAt: { gte: start, lte: end } },
-        include: { salesChannel: true },
+        select: {
+          id: true,
+          status: true,
+          totalAmount: true,
+          affiliateId: true,
+          salesChannelId: true,
+          placedAt: true,
+        },
       }),
       prisma.product.count({ where: { status: { not: 'ARCHIVED' } } }),
       prisma.inventory.findMany({
-        include: { product: { select: { name: true, sku: true } }, variant: { select: { title: true, sku: true } } },
+        select: {
+          id: true,
+          availableQty: true,
+          reorderLevel: true,
+          product: { select: { name: true, sku: true } },
+          variant: { select: { title: true, sku: true } },
+        },
       }),
       prisma.customRequest.count({
         where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'QUOTATION_SENT', 'PAYMENT_PENDING'] } },
       }),
-      prisma.salesChannel.findMany(),
+      prisma.salesChannel.findMany({ select: { id: true, code: true, name: true } }),
       prisma.order.findMany({
         take: 8,
         orderBy: { placedAt: 'desc' },
-        include: { salesChannel: { select: { name: true, code: true } } },
+        select: {
+          id: true,
+          orderNumber: true,
+          customerName: true,
+          status: true,
+          totalAmount: true,
+          placedAt: true,
+          salesChannel: { select: { name: true, code: true } },
+        },
       }),
       prisma.orderItem.groupBy({
         by: ['title', 'sku'],
@@ -109,7 +144,7 @@ adminCatalogueRouter.get(
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, revenue]) => ({ date, revenue }));
 
-    res.json({
+    const payload = {
       range: { start, end, preset },
       kpis: {
         totalRevenue,
@@ -131,7 +166,27 @@ adminCatalogueRouter.get(
         unitsSold: t._sum.quantity || 0,
         revenue: Number(t._sum.lineTotal || 0),
       })),
+    };
+    setCached(dashCacheKey, payload, 15_000);
+    res.json(payload);
+  })
+);
+
+// Upload image file for products / categories (stored permanently in PostgreSQL uploaded_media)
+adminCatalogueRouter.post(
+  '/media/upload',
+  requirePermission('products:manage'),
+  productImageUploadMiddleware.single('file'),
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      throw new AppError('Please choose an image file to upload', 400, 'FILE_REQUIRED');
+    }
+    const saved = await saveUploadedMedia({
+      filename: req.file.originalname,
+      mimeType: req.file.mimetype,
+      buffer: req.file.buffer,
     });
+    res.status(201).json(saved);
   })
 );
 
@@ -141,12 +196,30 @@ adminCatalogueRouter.get(
   requirePermission('products:manage'),
   asyncHandler(async (_req, res) => {
     const products = await prisma.product.findMany({
-      include: {
-        category: true,
-        images: true,
-        variants: true,
-        inventory: true,
-        channelMappings: { include: { salesChannel: true } },
+      select: {
+        id: true,
+        sku: true,
+        name: true,
+        slug: true,
+        shortDescription: true,
+        description: true,
+        materialCare: true,
+        categoryId: true,
+        baseCostPrice: true,
+        sellingPrice: true,
+        compareAtPrice: true,
+        weightGrams: true,
+        status: true,
+        isNewArrival: true,
+        isBestSeller: true,
+        isSampleData: true,
+        createdAt: true,
+        category: { select: { id: true, name: true } },
+        images: {
+          select: { id: true, url: true, isPrimary: true, sortOrder: true },
+          orderBy: { sortOrder: 'asc' },
+        },
+        inventory: { select: { availableQty: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -226,6 +299,7 @@ adminCatalogueRouter.post(
       afterJson: created,
     });
 
+    invalidateCatalogueAndDashboardCache();
     res.status(201).json({ product: created });
   })
 );
@@ -266,6 +340,7 @@ adminCatalogueRouter.patch(
       afterJson: updated,
     });
 
+    invalidateCatalogueAndDashboardCache();
     res.json({ product: updated });
   })
 );
@@ -284,6 +359,7 @@ adminCatalogueRouter.post(
       entityType: 'Product',
       entityId: updated.id,
     });
+    invalidateCatalogueAndDashboardCache();
     res.json({ product: updated });
   })
 );
@@ -337,6 +413,7 @@ adminCatalogueRouter.post(
       });
       return v;
     });
+    invalidateCatalogueAndDashboardCache();
     res.status(201).json({ variant });
   })
 );
@@ -369,6 +446,7 @@ adminCatalogueRouter.post(
   ),
   asyncHandler(async (req, res) => {
     const category = await prisma.category.create({ data: req.body });
+    invalidateCatalogueAndDashboardCache();
     res.status(201).json({ category });
   })
 );
@@ -381,6 +459,7 @@ adminCatalogueRouter.patch(
       where: { id: String(req.params.id) },
       data: req.body,
     });
+    invalidateCatalogueAndDashboardCache();
     res.json({ category });
   })
 );
@@ -473,6 +552,7 @@ adminCatalogueRouter.post(
       afterJson: { availableQty: updated.availableQty, note: req.body.note },
     });
 
+    invalidateCatalogueAndDashboardCache();
     res.json({ inventory: updated });
   })
 );

@@ -244,4 +244,31 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     expect(import2.status).toBe(201);
     expect(import2.body.skippedDuplicates).toBe(1);
   });
+
+  it('uploads product picture persistently and serves immutable media URL', async () => {
+    // 1x1 valid PNG pixel
+    const pngBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64'
+    );
+
+    const denied = await request(app)
+      .post('/api/v1/admin/media/upload')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .attach('file', pngBytes, { filename: 'swatch.png', contentType: 'image/png' });
+    expect(denied.status).toBe(403);
+
+    const uploaded = await request(app)
+      .post('/api/v1/admin/media/upload')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .attach('file', pngBytes, { filename: 'swatch.png', contentType: 'image/png' });
+    expect(uploaded.status).toBe(201);
+    expect(uploaded.body.url).toMatch(/^\/api\/v1\/catalogue\/media\/med_/);
+
+    const served = await request(app).get(uploaded.body.url);
+    expect(served.status).toBe(200);
+    expect(served.headers['content-type']).toContain('image/png');
+    expect(served.headers['cache-control']).toContain('immutable');
+    expect(Buffer.compare(served.body, pngBytes)).toBe(0);
+  });
 });

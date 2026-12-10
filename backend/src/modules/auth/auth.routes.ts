@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { asyncHandler } from '../../common/middleware/errorHandler';
 import { validateBody } from '../../common/middleware/validate';
-import { requireAuth } from '../../common/middleware/auth';
+import { requireAuth, invalidateAuthUserCache } from '../../common/middleware/auth';
 import * as authService from './auth.service';
 
 export const authRouter = Router();
@@ -78,6 +78,7 @@ authRouter.post(
   ),
   asyncHandler(async (req, res) => {
     await authService.changePassword(req.user!.id, req.body.currentPassword, req.body.newPassword);
+    invalidateAuthUserCache(req.user!.id);
     res.json({ ok: true, message: 'Password updated successfully' });
   })
 );

@@ -83,6 +83,8 @@ export function HomePage() {
               <img
                 src="/images/hero-rooproom.jpg"
                 alt="ROOPROOM silk scrunchie, pearl hair pins, and terracotta claw clip flat-lay"
+                fetchPriority="high"
+                decoding="async"
                 className="aspect-[4/3] w-full object-cover"
               />
               <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/50 bg-ivory/90 px-5 py-3.5 backdrop-blur-md sm:left-6 sm:right-auto">

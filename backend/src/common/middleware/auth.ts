@@ -25,16 +25,42 @@ interface JwtPayload {
   email: string;
 }
 
+interface CachedAuthEntry {
+  user: AuthUser;
+  expiresAt: number;
+}
+
+const AUTH_CACHE_TTL_MS = 30_000;
+const authUserCache = new Map<string, CachedAuthEntry>();
+
+export function invalidateAuthUserCache(userId?: string) {
+  if (userId) {
+    authUserCache.delete(userId);
+  } else {
+    authUserCache.clear();
+  }
+}
+
 async function loadAuthUser(userId: string): Promise<AuthUser | null> {
+  const cached = authUserCache.get(userId);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.user;
+  }
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      status: true,
       userRoles: {
-        include: {
+        select: {
           role: {
-            include: {
+            select: {
+              slug: true,
               rolePermissions: {
-                include: { permission: true },
+                select: { permission: { select: { code: true } } },
               },
             },
           },
@@ -43,7 +69,10 @@ async function loadAuthUser(userId: string): Promise<AuthUser | null> {
     },
   });
 
-  if (!user || user.status !== 'ACTIVE') return null;
+  if (!user || user.status !== 'ACTIVE') {
+    authUserCache.delete(userId);
+    return null;
+  }
 
   const roles = user.userRoles.map((ur) => ur.role.slug);
   const permSet = new Set<string>();
@@ -53,13 +82,20 @@ async function loadAuthUser(userId: string): Promise<AuthUser | null> {
     }
   }
 
-  return {
+  const authUser: AuthUser = {
     id: user.id,
     email: user.email,
     name: user.name,
     roles,
     permissions: Array.from(permSet),
   };
+
+  if (authUserCache.size >= 500) {
+    const oldest = authUserCache.keys().next().value;
+    if (oldest) authUserCache.delete(oldest);
+  }
+  authUserCache.set(userId, { user: authUser, expiresAt: Date.now() + AUTH_CACHE_TTL_MS });
+  return authUser;
 }
 
 export async function optionalAuth(req: Request, _res: Response, next: NextFunction) {

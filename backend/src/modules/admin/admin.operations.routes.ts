@@ -6,6 +6,7 @@ import { validateBody } from '../../common/middleware/validate';
 import { requirePermission } from '../../common/middleware/auth';
 import { recordAudit } from '../../common/audit';
 import { AppError, NotFoundError } from '../../common/errors';
+import { invalidateCacheByPrefix } from '../../common/cache';
 
 export const adminOperationsRouter = Router();
 
@@ -104,6 +105,7 @@ adminOperationsRouter.patch(
       afterJson: { status: updated.status },
     });
 
+    invalidateCacheByPrefix('admin-dash:');
     res.json({ order: updated });
   })
 );

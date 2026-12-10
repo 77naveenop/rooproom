@@ -23,13 +23,35 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+const USER_CACHE_KEY = 'rooproom_user_cache';
+
+function readCachedUser(): UserProfile | null {
+  if (!getAccessToken()) return null;
+  try {
+    const raw = sessionStorage.getItem(USER_CACHE_KEY);
+    return raw ? (JSON.parse(raw) as UserProfile) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedUser(user: UserProfile | null) {
+  try {
+    if (user) sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(user));
+    else sessionStorage.removeItem(USER_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cached = readCachedUser();
+  const [user, setUser] = useState<UserProfile | null>(cached);
+  const [loading, setLoading] = useState(!cached && Boolean(getAccessToken()));
 
   const refreshUser = async () => {
     if (!getAccessToken()) {
+      writeCachedUser(null);
       setUser(null);
       setLoading(false);
       return;
@@ -37,8 +59,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiFetch<{ user: UserProfile }>('/auth/me');
       setUser(data.user);
+      writeCachedUser(data.user);
     } catch {
       clearTokens();
+      writeCachedUser(null);
       setUser(null);
     } finally {
       setLoading(false);
@@ -59,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
     setTokens(data.accessToken, data.refreshToken);
     setUser(data.user);
+    writeCachedUser(data.user);
     return data.user;
   };
 
@@ -72,6 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
     setTokens(data.accessToken, data.refreshToken);
     setUser(data.user);
+    writeCachedUser(data.user);
     return data.user;
   };
 
@@ -82,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ refreshToken }),
     }).catch(() => {});
     clearTokens();
+    writeCachedUser(null);
     setUser(null);
   };
 

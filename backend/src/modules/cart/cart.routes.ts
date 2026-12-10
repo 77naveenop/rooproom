@@ -18,20 +18,55 @@ function resolveSessionToken(req: any): string {
   return `guest-${crypto.randomUUID()}`;
 }
 
+const cartInclude = {
+  items: {
+    orderBy: { createdAt: 'asc' as const },
+    include: {
+      product: {
+        include: { images: true, inventory: true },
+      },
+      variant: {
+        include: { inventory: true },
+      },
+    },
+  },
+};
+
+function emptyCartState(sessionToken: string) {
+  return {
+    id: '',
+    sessionToken,
+    couponCode: null,
+    couponDescription: null,
+    affiliateCode: null,
+    items: [],
+    summary: {
+      itemCount: 0,
+      subtotal: 0,
+      discountAmount: 0,
+      shippingCharge: 0,
+      freeShippingThreshold: 799,
+      taxIncludedEstimate: 0,
+      totalAmount: 0,
+    },
+  };
+}
+
 export async function getOrCreateCart(userId: string | undefined, sessionToken: string) {
   let cart = userId
-    ? await prisma.cart.findFirst({ where: { userId } })
-    : await prisma.cart.findUnique({ where: { sessionToken } });
+    ? await prisma.cart.findFirst({ where: { userId }, include: cartInclude })
+    : await prisma.cart.findUnique({ where: { sessionToken }, include: cartInclude });
 
   if (!cart && userId) {
     const guestCart = await prisma.cart.findUnique({
       where: { sessionToken },
-      include: { items: true },
+      include: cartInclude,
     });
     if (guestCart) {
       cart = await prisma.cart.update({
         where: { id: guestCart.id },
         data: { userId },
+        include: cartInclude,
       });
     }
   }
@@ -42,31 +77,52 @@ export async function getOrCreateCart(userId: string | undefined, sessionToken: 
         userId: userId ?? null,
         sessionToken,
       },
+      include: cartInclude,
     });
   }
 
-  return hydrateCart(cart.id);
+  return formatCart(cart);
+}
+
+async function getExistingCartOrEmpty(userId: string | undefined, sessionToken: string) {
+  let cart = userId
+    ? await prisma.cart.findFirst({ where: { userId }, include: cartInclude })
+    : await prisma.cart.findUnique({ where: { sessionToken }, include: cartInclude });
+
+  if (!cart && userId) {
+    const guestCart = await prisma.cart.findUnique({
+      where: { sessionToken },
+      include: cartInclude,
+    });
+    if (guestCart) {
+      cart = await prisma.cart.update({
+        where: { id: guestCart.id },
+        data: { userId },
+        include: cartInclude,
+      });
+    }
+  }
+
+  if (!cart) {
+    return emptyCartState(sessionToken);
+  }
+
+  return formatCart(cart);
 }
 
 export async function hydrateCart(cartId: string) {
   const cart = await prisma.cart.findUnique({
     where: { id: cartId },
-    include: {
-      items: {
-        orderBy: { createdAt: 'asc' },
-        include: {
-          product: {
-            include: { images: true, inventory: true },
-          },
-          variant: {
-            include: { inventory: true },
-          },
-        },
-      },
-    },
+    include: cartInclude,
   });
 
   if (!cart) throw new NotFoundError('Cart not found');
+  return formatCart(cart);
+}
+
+type HydratedCartRecord = Prisma.CartGetPayload<{ include: typeof cartInclude }>;
+
+async function formatCart(cart: HydratedCartRecord) {
 
   let subtotal = 0;
   const items = cart.items.map((item) => {
@@ -161,7 +217,7 @@ cartRouter.get(
   optionalAuth,
   asyncHandler(async (req, res) => {
     const sessionToken = resolveSessionToken(req);
-    const cart = await getOrCreateCart(req.user?.id, sessionToken);
+    const cart = await getExistingCartOrEmpty(req.user?.id, sessionToken);
     res.json({ cart });
   })
 );

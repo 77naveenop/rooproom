@@ -32,6 +32,26 @@ export const productImageUploadMiddleware = multer({
   },
 });
 
+export const productMultiImageUploadMiddleware = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 4 * 1024 * 1024,
+    files: 10,
+  },
+  fileFilter: (_req, file, cb) => {
+    if (!allowedImageMimeTypes.has(file.mimetype.toLowerCase())) {
+      return cb(
+        new AppError(
+          'Unsupported image format. Please upload JPEG, PNG, WEBP, or GIF.',
+          400,
+          'INVALID_FILE_TYPE'
+        )
+      );
+    }
+    cb(null, true);
+  },
+});
+
 let mediaTableReady: Promise<void> | null = null;
 
 export function ensureMediaTable(): Promise<void> {

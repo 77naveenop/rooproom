@@ -7,7 +7,11 @@ import { requirePermission } from '../../common/middleware/auth';
 import { recordAudit } from '../../common/audit';
 import { AppError, NotFoundError } from '../../common/errors';
 import { getCached, setCached, invalidateCacheByPrefix } from '../../common/cache';
-import { productImageUploadMiddleware, saveUploadedMedia } from '../../common/media';
+import {
+  productImageUploadMiddleware,
+  productMultiImageUploadMiddleware,
+  saveUploadedMedia,
+} from '../../common/media';
 
 export const adminCatalogueRouter = Router();
 
@@ -190,6 +194,31 @@ adminCatalogueRouter.post(
   })
 );
 
+adminCatalogueRouter.post(
+  '/media/upload-multiple',
+  requirePermission('products:manage'),
+  productMultiImageUploadMiddleware.array('files', 10),
+  asyncHandler(async (req, res) => {
+    const files = (req.files as Express.Multer.File[] | undefined) || [];
+    if (files.length === 0) {
+      throw new AppError('Please choose at least one image file to upload', 400, 'FILE_REQUIRED');
+    }
+    const items = await Promise.all(
+      files.map((file) =>
+        saveUploadedMedia({
+          filename: file.originalname,
+          mimeType: file.mimetype,
+          buffer: file.buffer,
+        })
+      )
+    );
+    res.status(201).json({
+      items,
+      urls: items.map((i) => i.url),
+    });
+  })
+);
+
 // Products CRUD
 adminCatalogueRouter.get(
   '/products',
@@ -250,8 +279,28 @@ const productSchema = z.object({
   isNewArrival: z.boolean().default(false),
   isBestSeller: z.boolean().default(false),
   imageUrl: z.string().optional(),
+  imageUrls: z.array(z.string().min(1)).max(10).optional(),
   initialStock: z.coerce.number().int().min(0).default(20),
 });
+
+function normalizeImageUrls(imageUrls?: string[], imageUrl?: string): string[] {
+  const list =
+    Array.isArray(imageUrls) && imageUrls.length > 0
+      ? imageUrls
+      : imageUrl && imageUrl.trim()
+        ? [imageUrl.trim()]
+        : [];
+  const seen = new Set<string>();
+  const clean: string[] = [];
+  for (const raw of list) {
+    const u = raw.trim();
+    if (u && !seen.has(u)) {
+      seen.add(u);
+      clean.push(u);
+    }
+  }
+  return clean;
+}
 
 async function resolveCategoryId(
   tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0] | typeof prisma,
@@ -298,9 +347,11 @@ adminCatalogueRouter.post(
   requirePermission('products:manage'),
   validateBody(productSchema),
   asyncHandler(async (req, res) => {
-    const { imageUrl, initialStock, categoryId, categoryName, ...data } = req.body;
+    const { imageUrl, imageUrls, initialStock, categoryId, categoryName, ...data } = req.body;
     const defaultLoc = await prisma.inventoryLocation.findFirst({ where: { isDefault: true } });
     if (!defaultLoc) throw new AppError('Default inventory location missing', 500);
+
+    const normalizedImages = normalizeImageUrls(imageUrls, imageUrl);
 
     const created = await prisma.$transaction(async (tx) => {
       const resolvedCategoryId = await resolveCategoryId(tx, { categoryId, categoryName });
@@ -310,9 +361,15 @@ adminCatalogueRouter.post(
       const product = await tx.product.create({
         data: { ...data, categoryId: resolvedCategoryId, isSampleData: false },
       });
-      if (imageUrl) {
-        await tx.productImage.create({
-          data: { productId: product.id, url: imageUrl, altText: product.name, isPrimary: true },
+      if (normalizedImages.length > 0) {
+        await tx.productImage.createMany({
+          data: normalizedImages.map((url, idx) => ({
+            productId: product.id,
+            url,
+            altText: product.name,
+            sortOrder: idx,
+            isPrimary: idx === 0,
+          })),
         });
       }
       const inv = await tx.inventory.create({
@@ -357,7 +414,7 @@ adminCatalogueRouter.patch(
     const existing = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) throw new NotFoundError('Product not found');
 
-    const { imageUrl, initialStock: _ignored, categoryId, categoryName, ...updateData } = req.body;
+    const { imageUrl, imageUrls, initialStock: _ignored, categoryId, categoryName, ...updateData } = req.body;
     const resolvedCategoryId =
       categoryName || categoryId
         ? await resolveCategoryId(prisma, { categoryId, categoryName })
@@ -371,7 +428,23 @@ adminCatalogueRouter.patch(
       },
     });
 
-    if (imageUrl) {
+    if (Array.isArray(imageUrls)) {
+      const normalizedImages = normalizeImageUrls(imageUrls);
+      await prisma.$transaction(async (tx) => {
+        await tx.productImage.deleteMany({ where: { productId: existing.id } });
+        if (normalizedImages.length > 0) {
+          await tx.productImage.createMany({
+            data: normalizedImages.map((url, idx) => ({
+              productId: existing.id,
+              url,
+              altText: updated.name,
+              sortOrder: idx,
+              isPrimary: idx === 0,
+            })),
+          });
+        }
+      });
+    } else if (imageUrl) {
       const primary = await prisma.productImage.findFirst({
         where: { productId: existing.id, isPrimary: true },
       });

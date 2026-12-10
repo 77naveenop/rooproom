@@ -265,6 +265,14 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     expect(uploaded.status).toBe(201);
     expect(uploaded.body.url).toMatch(/^\/api\/v1\/catalogue\/media\/med_/);
 
+    const uploadedMulti = await request(app)
+      .post('/api/v1/admin/media/upload-multiple')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .attach('files', pngBytes, { filename: 'angle1.png', contentType: 'image/png' })
+      .attach('files', pngBytes, { filename: 'angle2.png', contentType: 'image/png' });
+    expect(uploadedMulti.status).toBe(201);
+    expect(uploadedMulti.body.urls.length).toBe(2);
+
     const served = await request(app).get(uploaded.body.url);
     expect(served.status).toBe(200);
     expect(served.headers['content-type']).toContain('image/png');
@@ -283,11 +291,15 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
         categoryName: 'Rings',
         baseCostPrice: 120,
         sellingPrice: 349,
-        imageUrl: uploaded.body.url,
+        imageUrls: [uploaded.body.url, ...uploadedMulti.body.urls],
         initialStock: 10,
       });
     expect(createdProd.status).toBe(201);
     expect(createdProd.body.product.name).toBe('Gold Plated Ring');
+
+    const detail = await request(app).get(`/api/v1/catalogue/products/${sku.toLowerCase()}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.product.images.length).toBe(3);
 
     const createdId = createdProd.body.product.id;
     const archived = await request(app)

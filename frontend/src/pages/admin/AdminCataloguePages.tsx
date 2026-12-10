@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Upload, Image as ImageIcon } from 'lucide-react';
+import { Upload, Image as ImageIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { apiFetch, formatINR } from '../../lib/api';
-import { uploadAdminImage } from '../../lib/imageUpload';
+import { uploadAdminImage, uploadAdminImages } from '../../lib/imageUpload';
 
 export function AdminProductsPage() {
   const queryClient = useQueryClient();
@@ -20,6 +20,7 @@ export function AdminProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DRAFT' | 'ARCHIVED'>('ALL');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [urlDraft, setUrlDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     sku: '',
@@ -34,7 +35,7 @@ export function AdminProductsPage() {
     compareAtPrice: '399',
     weightGrams: '45',
     initialStock: '25',
-    imageUrl: '/images/placeholder.svg',
+    imageUrls: [] as string[],
     isNewArrival: true,
     isBestSeller: false,
   });
@@ -42,6 +43,7 @@ export function AdminProductsPage() {
   const openCreate = () => {
     setEditing(null);
     setUploadError(null);
+    setUrlDraft('');
     setForm({
       sku: `RR-NEW-${Math.floor(100 + Math.random() * 899)}`,
       name: '',
@@ -55,7 +57,7 @@ export function AdminProductsPage() {
       compareAtPrice: '399',
       weightGrams: '45',
       initialStock: '25',
-      imageUrl: '/images/placeholder.svg',
+      imageUrls: [],
       isNewArrival: true,
       isBestSeller: false,
     });
@@ -65,6 +67,7 @@ export function AdminProductsPage() {
   const openEdit = (p: any) => {
     setEditing(p);
     setUploadError(null);
+    setUrlDraft('');
     setForm({
       sku: p.sku,
       name: p.name,
@@ -78,35 +81,76 @@ export function AdminProductsPage() {
       compareAtPrice: String(p.compareAtPrice || ''),
       weightGrams: String(p.weightGrams || 45),
       initialStock: '0',
-      imageUrl: p.images?.[0]?.url || '/images/placeholder.svg',
+      imageUrls: (p.images || []).map((img: any) => img.url).filter(Boolean),
       isNewArrival: p.isNewArrival,
       isBestSeller: p.isBestSeller,
     });
     setShowForm(true);
   };
 
+  const appendUniqueUrls = (incoming: string[]) => {
+    setForm((prev) => {
+      const merged = [...prev.imageUrls];
+      for (const raw of incoming) {
+        const u = raw.trim();
+        if (u && !merged.includes(u) && merged.length < 10) {
+          merged.push(u);
+        }
+      }
+      return { ...prev, imageUrls: merged };
+    });
+  };
+
   const handlePictureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
     setUploadError(null);
     setUploadingImage(true);
     try {
-      const res = await uploadAdminImage(file);
-      setForm((prev) => ({ ...prev, imageUrl: res.url }));
+      const urls = await uploadAdminImages(files);
+      appendUniqueUrls(urls);
     } catch (err: any) {
-      setUploadError(err?.message || 'Could not upload image. Please try another photo.');
+      setUploadError(err?.message || 'Could not upload photos. Please try again.');
     } finally {
       setUploadingImage(false);
       e.target.value = '';
     }
   };
 
+  const handleAddImageUrl = () => {
+    const trimmed = urlDraft.trim();
+    if (!trimmed) return;
+    appendUniqueUrls([trimmed]);
+    setUrlDraft('');
+  };
+
+  const removeImageAt = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      imageUrls: prev.imageUrls.filter((_, i) => i !== idx),
+    }));
+  };
+
+  const makePrimaryImage = (idx: number) => {
+    setForm((prev) => {
+      if (idx <= 0 || idx >= prev.imageUrls.length) return prev;
+      const picked = prev.imageUrls[idx];
+      const next = [picked, ...prev.imageUrls.filter((_, i) => i !== idx)];
+      return { ...prev, imageUrls: next };
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const finalImages = [...form.imageUrls];
+      if (urlDraft.trim() && !finalImages.includes(urlDraft.trim()) && finalImages.length < 10) {
+        finalImages.push(urlDraft.trim());
+      }
       const payload = {
         ...form,
+        imageUrls: finalImages,
         slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       };
@@ -116,9 +160,8 @@ export function AdminProductsPage() {
         await apiFetch('/admin/products', { method: 'POST', body: JSON.stringify(payload) });
       }
       setShowForm(false);
-      refetch();
-      queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
-      queryClient.invalidateQueries({ queryKey: ['catalogue-home'] });
+      setUrlDraft('');
+      invalidateProductViews();
     } finally {
       setSaving(false);
     }
@@ -210,52 +253,97 @@ export function AdminProductsPage() {
           {!editing ? (
             <input type="number" placeholder="Initial Stock" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} className="input-boutique" />
           ) : null}
-          <div className="space-y-2 rounded-xl border border-espresso/15 bg-sand/20 p-4 sm:col-span-2">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-espresso/75">
-              Product Picture
-            </label>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl border border-espresso/15 bg-white">
-                {form.imageUrl ? (
-                  <img
-                    src={form.imageUrl}
-                    alt={form.name || 'Product preview'}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-espresso/35">
-                    <ImageIcon className="h-6 w-6" />
+          <div className="space-y-3 rounded-xl border border-espresso/15 bg-sand/20 p-4 sm:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-semibold uppercase tracking-wider text-espresso/75">
+                Product Pictures ({form.imageUrls.length}/10)
+              </label>
+              <span className="text-[11px] text-espresso/60">
+                Select one or more photos (JPEG, PNG, WEBP)
+              </span>
+            </div>
+
+            {form.imageUrls.length > 0 ? (
+              <div className="flex flex-wrap gap-3">
+                {form.imageUrls.map((url, idx) => (
+                  <div
+                    key={`${url}-${idx}`}
+                    className="relative w-24 overflow-hidden rounded-xl border border-espresso/15 bg-white shadow-sm"
+                  >
+                    <img src={url} alt={`Product ${idx + 1}`} className="h-24 w-24 object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removeImageAt(idx)}
+                      aria-label={`Remove photo ${idx + 1}`}
+                      className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-espresso/85 text-ivory hover:bg-red-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                    {idx === 0 ? (
+                      <span className="block bg-espresso py-0.5 text-center text-[10px] font-medium text-ivory">
+                        Primary
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => makePrimaryImage(idx)}
+                        className="block w-full bg-sand/70 py-0.5 text-center text-[10px] font-medium text-espresso hover:bg-terracotta hover:text-ivory"
+                      >
+                        Set Primary
+                      </button>
+                    )}
                   </div>
-                )}
+                ))}
               </div>
-              <div className="flex-1 space-y-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="btn-secondary cursor-pointer py-2 px-4 text-xs">
-                    <Upload className="h-3.5 w-3.5" />
-                    {uploadingImage ? 'Uploading Photo...' : 'Upload Photo from Device'}
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handlePictureUpload}
-                      disabled={uploadingImage}
-                      className="hidden"
-                    />
-                  </label>
-                  <span className="text-[11px] text-espresso/60">
-                    JPEG, PNG, WEBP (auto-optimised for fast loading)
-                  </span>
-                </div>
-                {uploadError ? (
-                  <p className="text-xs text-red-700">{uploadError}</p>
-                ) : null}
+            ) : (
+              <div className="flex items-center gap-3 rounded-xl border border-dashed border-espresso/20 bg-white/70 p-3 text-xs text-espresso/60">
+                <ImageIcon className="h-5 w-5 shrink-0 text-espresso/40" />
+                <span>No photos added yet. Upload multiple photos from your device or add image URLs below.</span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <label className="btn-secondary cursor-pointer py-2 px-4 text-xs">
+                <Upload className="h-3.5 w-3.5" />
+                {uploadingImage
+                  ? 'Uploading Photos...'
+                  : form.imageUrls.length > 0
+                    ? 'Add More Photos from Device'
+                    : 'Upload Photos from Device'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handlePictureUpload}
+                  disabled={uploadingImage}
+                  className="hidden"
+                />
+              </label>
+
+              <div className="flex min-w-[220px] flex-1 gap-2">
                 <input
                   placeholder="Or paste an image URL (https://...)"
-                  value={form.imageUrl}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
-                  className="input-boutique text-xs"
+                  value={urlDraft}
+                  onChange={(e) => setUrlDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddImageUrl();
+                    }
+                  }}
+                  className="input-boutique py-1.5 text-xs"
                 />
+                <button
+                  type="button"
+                  onClick={handleAddImageUrl}
+                  className="btn-secondary shrink-0 py-1.5 px-3 text-xs"
+                >
+                  Add URL
+                </button>
               </div>
             </div>
+
+            {uploadError ? <p className="text-xs text-red-700">{uploadError}</p> : null}
           </div>
           <textarea required placeholder="Product Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-boutique sm:col-span-2" rows={3} />
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">

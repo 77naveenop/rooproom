@@ -60,3 +60,19 @@ export async function uploadAdminImage(file: File): Promise<{ url: string }> {
     isFormData: true,
   });
 }
+
+export async function uploadAdminImages(files: FileList | File[]): Promise<string[]> {
+  const list = Array.from(files).slice(0, 10);
+  if (list.length === 0) return [];
+  const prepared = await Promise.all(list.map((f) => compressImageFile(f)));
+  const body = new FormData();
+  for (const file of prepared) {
+    body.append('files', file);
+  }
+  const res = await apiFetch<{ urls: string[] }>('/admin/media/upload-multiple', {
+    method: 'POST',
+    body,
+    isFormData: true,
+  });
+  return res.urls || [];
+}

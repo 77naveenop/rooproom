@@ -27,6 +27,7 @@ export function ProductDetailPage() {
   });
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [pincode, setPincode] = useState('');
   const [pinResult, setPinResult] = useState<any>(null);
@@ -36,6 +37,10 @@ export function ProductDetailPage() {
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const product = data?.product;
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+  }, [slug]);
 
   useEffect(() => {
     if (product && product.variants.length > 0 && !selectedVariantId) {
@@ -107,14 +112,33 @@ export function ProductDetailPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
         {/* Image Gallery */}
-        <div className="min-w-0 lg:col-span-6">
+        <div className="min-w-0 space-y-3 lg:col-span-6">
           <div className="overflow-hidden rounded-3xl border border-espresso/10 bg-white shadow-card">
             <img
-              src={product.images[0]?.url || '/images/placeholder.svg'}
+              src={product.images[activeImageIdx]?.url || product.images[0]?.url || '/images/placeholder.svg'}
               alt={product.name}
               className="aspect-[4/5] w-full object-cover"
             />
           </div>
+          {product.images.length > 1 ? (
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {product.images.map((img: any, idx: number) => (
+                <button
+                  key={img.id || `${img.url}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveImageIdx(idx)}
+                  aria-label={`View photo ${idx + 1} of ${product.name}`}
+                  className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition ${
+                    idx === activeImageIdx
+                      ? 'border-terracotta ring-2 ring-terracotta/25'
+                      : 'border-espresso/10 opacity-75 hover:opacity-100'
+                  }`}
+                >
+                  <img src={img.url} alt={`${product.name} ${idx + 1}`} className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {/* Product Info */}

@@ -29,6 +29,9 @@ export function AdminProductsPage() {
     shortDescription: '',
     description: '',
     materialCare: '',
+    brand: '',
+    style: '',
+    highlightsText: '',
     categoryName: '',
     baseCostPrice: '100',
     sellingPrice: '299',
@@ -36,6 +39,7 @@ export function AdminProductsPage() {
     weightGrams: '45',
     initialStock: '25',
     imageUrls: [] as string[],
+    isFeatured: false,
     isNewArrival: true,
     isBestSeller: false,
   });
@@ -51,6 +55,9 @@ export function AdminProductsPage() {
       shortDescription: '',
       description: '',
       materialCare: '',
+      brand: 'RoopRoom',
+      style: '',
+      highlightsText: '',
       categoryName: '',
       baseCostPrice: '100',
       sellingPrice: '299',
@@ -58,6 +65,7 @@ export function AdminProductsPage() {
       weightGrams: '45',
       initialStock: '25',
       imageUrls: [],
+      isFeatured: false,
       isNewArrival: true,
       isBestSeller: false,
     });
@@ -75,6 +83,9 @@ export function AdminProductsPage() {
       shortDescription: p.shortDescription || '',
       description: p.description,
       materialCare: p.materialCare || '',
+      brand: p.brand || '',
+      style: p.style || '',
+      highlightsText: Array.isArray(p.highlights) ? p.highlights.join('\n') : '',
       categoryName: p.category?.name || '',
       baseCostPrice: String(p.baseCostPrice),
       sellingPrice: String(p.sellingPrice),
@@ -82,6 +93,7 @@ export function AdminProductsPage() {
       weightGrams: String(p.weightGrams || 45),
       initialStock: '0',
       imageUrls: (p.images || []).map((img: any) => img.url).filter(Boolean),
+      isFeatured: Boolean(p.isFeatured),
       isNewArrival: p.isNewArrival,
       isBestSeller: p.isBestSeller,
     });
@@ -148,8 +160,10 @@ export function AdminProductsPage() {
       if (urlDraft.trim() && !finalImages.includes(urlDraft.trim()) && finalImages.length < 10) {
         finalImages.push(urlDraft.trim());
       }
+      const { highlightsText, ...restForm } = form;
       const payload = {
-        ...form,
+        ...restForm,
+        highlights: highlightsText,
         imageUrls: finalImages,
         slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
@@ -162,6 +176,7 @@ export function AdminProductsPage() {
       setShowForm(false);
       setUrlDraft('');
       invalidateProductViews();
+      queryClient.invalidateQueries({ queryKey: ['product'] });
     } finally {
       setSaving(false);
     }
@@ -232,13 +247,13 @@ export function AdminProductsPage() {
         <form onSubmit={handleSave} className="grid gap-4 rounded-2xl border border-espresso/15 bg-white p-6 sm:grid-cols-2">
           <h2 className="font-serif text-2xl sm:col-span-2">{editing ? `Edit ${editing.name}` : 'Create Product'}</h2>
           <input required placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="input-boutique" />
-          <input required placeholder="Product Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input-boutique" />
+          <input required placeholder="Product Name (e.g. Golden Glow – 3-Piece Earring Collection)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input-boutique" />
           <input placeholder="URL Slug (auto if blank)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className="input-boutique" />
           <div>
             <input
               required
               list="rooproom-category-suggestions"
-              placeholder="Product Type / Category (e.g. Rings, Scrunchies)"
+              placeholder="Product Type / Category (e.g. Rings, Scrunchies, Earrings)"
               value={form.categoryName}
               onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
               className="input-boutique"
@@ -247,12 +262,17 @@ export function AdminProductsPage() {
               {catData?.categories.map((c) => <option key={c.id} value={c.name} />)}
             </datalist>
           </div>
+          <input placeholder="Brand (e.g. RoopRoom)" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} className="input-boutique" />
+          <input placeholder="Style (e.g. Minimal • Modern • Elegant)" value={form.style} onChange={(e) => setForm({ ...form, style: e.target.value })} className="input-boutique" />
+          <input placeholder="Short Tagline / Subtitle (optional)" value={form.shortDescription} onChange={(e) => setForm({ ...form, shortDescription: e.target.value })} className="input-boutique sm:col-span-2" />
           <input required type="number" placeholder="Cost Price" value={form.baseCostPrice} onChange={(e) => setForm({ ...form, baseCostPrice: e.target.value })} className="input-boutique" />
           <input required type="number" placeholder="Selling Price" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} className="input-boutique" />
           <input type="number" placeholder="Compare-at / MRP" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} className="input-boutique" />
           {!editing ? (
             <input type="number" placeholder="Initial Stock" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} className="input-boutique" />
-          ) : null}
+          ) : (
+            <input type="number" placeholder="Weight (grams)" value={form.weightGrams} onChange={(e) => setForm({ ...form, weightGrams: e.target.value })} className="input-boutique" />
+          )}
           <div className="space-y-3 rounded-xl border border-espresso/15 bg-sand/20 p-4 sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-espresso/75">
@@ -345,7 +365,66 @@ export function AdminProductsPage() {
 
             {uploadError ? <p className="text-xs text-red-700">{uploadError}</p> : null}
           </div>
-          <textarea required placeholder="Product Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className="input-boutique sm:col-span-2" rows={3} />
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-semibold uppercase tracking-wider text-espresso/70">
+              Product Description & Design Details
+            </label>
+            <textarea
+              required
+              placeholder={'Write your intro, features, or designs (line breaks and bullet points like "• Classic Gold Ball Studs: ..." are preserved on the product page)'}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="input-boutique"
+              rows={6}
+            />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <label className="text-xs font-semibold uppercase tracking-wider text-espresso/70">
+              Product Highlights (one point per line)
+            </label>
+            <textarea
+              placeholder={'• Elegant gold-tone finish\n• Three versatile styles\n• Easy to pair with ethnic and western outfits\n• A beautiful gifting choice'}
+              value={form.highlightsText}
+              onChange={(e) => setForm({ ...form, highlightsText: e.target.value })}
+              className="input-boutique"
+              rows={4}
+            />
+          </div>
+          <input
+            placeholder="Material & Care Instructions (optional)"
+            value={form.materialCare}
+            onChange={(e) => setForm({ ...form, materialCare: e.target.value })}
+            className="input-boutique sm:col-span-2"
+          />
+          <div className="flex flex-wrap gap-5 text-xs text-espresso/85 sm:col-span-2">
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={form.isNewArrival}
+                onChange={(e) => setForm({ ...form, isNewArrival: e.target.checked })}
+                className="accent-espresso"
+              />
+              Show in New Arrivals
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={form.isBestSeller}
+                onChange={(e) => setForm({ ...form, isBestSeller: e.target.checked })}
+                className="accent-espresso"
+              />
+              Show in Best Sellers
+            </label>
+            <label className="inline-flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={form.isFeatured}
+                onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                className="accent-espresso"
+              />
+              Featured Collection
+            </label>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
             <div className="flex flex-wrap gap-3">
               <button type="submit" disabled={uploadingImage || saving} className="btn-primary py-2">

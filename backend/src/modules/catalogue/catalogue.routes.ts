@@ -8,6 +8,7 @@ import { NotFoundError } from '../../common/errors';
 import { env } from '../../config/env';
 import { getCached, setCached } from '../../common/cache';
 import { getUploadedMediaById } from '../../common/media';
+import { getProductExtraDetails } from '../../common/productDetails';
 
 export const catalogueRouter = Router();
 
@@ -326,19 +327,25 @@ catalogueRouter.get(
       throw new NotFoundError('Product not found');
     }
 
-    const related = await prisma.product.findMany({
-      where: {
-        status: 'ACTIVE',
-        categoryId: product.categoryId,
-        id: { not: product.id },
-      },
-      take: 4,
-      include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
-    });
+    const [related, extraDetails] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          status: 'ACTIVE',
+          categoryId: product.categoryId,
+          id: { not: product.id },
+        },
+        take: 4,
+        include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
+      }),
+      getProductExtraDetails(product.id),
+    ]);
 
     const payload = {
       product: {
         ...serializeProduct(product),
+        brand: extraDetails.brand,
+        style: extraDetails.style,
+        highlights: extraDetails.highlights,
         reviews: product.reviews.map((r) => ({
           id: r.id,
           rating: r.rating,

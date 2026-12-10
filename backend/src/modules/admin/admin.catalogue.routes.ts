@@ -12,6 +12,11 @@ import {
   productMultiImageUploadMiddleware,
   saveUploadedMedia,
 } from '../../common/media';
+import {
+  deleteProductExtraDetails,
+  getProductExtraDetailsMap,
+  saveProductExtraDetails,
+} from '../../common/productDetails';
 
 export const adminCatalogueRouter = Router();
 
@@ -239,6 +244,7 @@ adminCatalogueRouter.get(
         compareAtPrice: true,
         weightGrams: true,
         status: true,
+        isFeatured: true,
         isNewArrival: true,
         isBestSeller: true,
         isSampleData: true,
@@ -252,7 +258,18 @@ adminCatalogueRouter.get(
       },
       orderBy: { createdAt: 'desc' },
     });
-    res.json({ products });
+    const extraMap = await getProductExtraDetailsMap(products.map((p) => p.id));
+    res.json({
+      products: products.map((p) => {
+        const extra = extraMap.get(p.id);
+        return {
+          ...p,
+          brand: extra?.brand || '',
+          style: extra?.style || '',
+          highlights: extra?.highlights || [],
+        };
+      }),
+    });
   })
 );
 
@@ -263,6 +280,9 @@ const productSchema = z.object({
   shortDescription: z.string().max(300).optional(),
   description: z.string().min(5),
   materialCare: z.string().max(400).optional(),
+  brand: z.string().max(120).optional().nullable(),
+  style: z.string().max(200).optional().nullable(),
+  highlights: z.union([z.array(z.string()), z.string()]).optional(),
   categoryId: z.string().min(1).optional(),
   categoryName: z.string().trim().min(2).max(80).optional(),
   baseCostPrice: z.coerce.number().min(0),
@@ -347,7 +367,17 @@ adminCatalogueRouter.post(
   requirePermission('products:manage'),
   validateBody(productSchema),
   asyncHandler(async (req, res) => {
-    const { imageUrl, imageUrls, initialStock, categoryId, categoryName, ...data } = req.body;
+    const {
+      imageUrl,
+      imageUrls,
+      initialStock,
+      categoryId,
+      categoryName,
+      brand,
+      style,
+      highlights,
+      ...data
+    } = req.body;
     const defaultLoc = await prisma.inventoryLocation.findFirst({ where: { isDefault: true } });
     if (!defaultLoc) throw new AppError('Default inventory location missing', 500);
 
@@ -393,6 +423,8 @@ adminCatalogueRouter.post(
       return product;
     });
 
+    await saveProductExtraDetails(created.id, { brand, style, highlights });
+
     await recordAudit({
       actorUserId: req.user!.id,
       action: 'PRODUCT_CREATE',
@@ -414,7 +446,17 @@ adminCatalogueRouter.patch(
     const existing = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) throw new NotFoundError('Product not found');
 
-    const { imageUrl, imageUrls, initialStock: _ignored, categoryId, categoryName, ...updateData } = req.body;
+    const {
+      imageUrl,
+      imageUrls,
+      initialStock: _ignored,
+      categoryId,
+      categoryName,
+      brand,
+      style,
+      highlights,
+      ...updateData
+    } = req.body;
     const resolvedCategoryId =
       categoryName || categoryId
         ? await resolveCategoryId(prisma, { categoryId, categoryName })
@@ -456,6 +498,8 @@ adminCatalogueRouter.patch(
         });
       }
     }
+
+    await saveProductExtraDetails(updated.id, { brand, style, highlights });
 
     await recordAudit({
       actorUserId: req.user!.id,
@@ -510,6 +554,8 @@ adminCatalogueRouter.delete(
       });
       await tx.product.delete({ where: { id: productId } });
     });
+
+    await deleteProductExtraDetails(productId);
 
     await recordAudit({
       actorUserId: req.user!.id,

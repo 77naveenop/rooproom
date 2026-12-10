@@ -17,6 +17,9 @@ export function ProductDetailPage() {
     product: ProductSummary & {
       description: string;
       materialCare?: string;
+      brand?: string | null;
+      style?: string | null;
+      highlights?: string[];
       totalStock: number;
       reviews: Array<{ id: string; rating: number; title?: string; comment: string; authorName: string; createdAt: string }>;
     };
@@ -149,6 +152,11 @@ export function ProductDetailPage() {
                 {product.category.name}
               </span>
             ) : null}
+            {product.brand ? (
+              <span className="rounded-full border border-espresso/15 bg-white/80 px-2.5 py-0.5 text-[11px] font-medium text-espresso">
+                Brand: {product.brand}
+              </span>
+            ) : null}
             {product.isSampleData ? (
               <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-medium text-espresso/75">
                 Sample Catalogue Item
@@ -159,6 +167,9 @@ export function ProductDetailPage() {
           <h1 className="mt-2 font-serif text-4xl font-medium text-espresso sm:text-5xl">
             {product.name}
           </h1>
+          {product.shortDescription ? (
+            <p className="mt-1.5 text-sm font-medium text-espresso/75">{product.shortDescription}</p>
+          ) : null}
           <p className="mt-1 text-xs tracking-wider text-espresso/55">SKU: {activeVariant?.sku || product.sku}</p>
 
           <div className="mt-5 flex items-baseline gap-3">
@@ -178,7 +189,32 @@ export function ProductDetailPage() {
           </div>
           <p className="mt-1 text-xs text-espresso/60">Inclusive of all taxes</p>
 
-          <p className="mt-5 text-sm leading-relaxed text-espresso/85">{product.description}</p>
+          {product.style ? (
+            <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-espresso/15 bg-white/80 px-3.5 py-1 text-xs text-espresso">
+              <span className="font-semibold text-terracotta">Style:</span>
+              <span>{product.style}</span>
+            </div>
+          ) : null}
+
+          <div className="mt-5 whitespace-pre-line text-sm leading-relaxed text-espresso/85">
+            {product.description}
+          </div>
+
+          {product.highlights && product.highlights.length > 0 ? (
+            <div className="mt-5 rounded-2xl border border-espresso/10 bg-white/75 p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-espresso">
+                Product Highlights
+              </p>
+              <ul className="mt-2.5 space-y-1.5 text-sm text-espresso/85">
+                {product.highlights.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-terracotta" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {/* Variants */}
           {product.variants.length > 0 ? (

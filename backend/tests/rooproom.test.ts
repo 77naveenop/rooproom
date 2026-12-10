@@ -285,21 +285,31 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         sku,
-        name: 'Gold Plated Ring',
+        name: 'Golden Glow – 3-Piece Earring Collection',
         slug: sku.toLowerCase(),
-        description: 'Minimal everyday gold plated ring crafted for festive and daily wear.',
-        categoryName: 'Rings',
+        description:
+          'Add a touch of timeless elegance to your everyday style.\n\n• Classic Gold Ball Studs\n• Textured Statement Studs\n• Chunky Gold Hoops',
+        brand: 'RoopRoom',
+        style: 'Minimal • Modern • Elegant',
+        highlights: '• Elegant gold-tone finish\n• Three versatile earring styles',
+        categoryName: 'Earrings',
         baseCostPrice: 120,
         sellingPrice: 349,
         imageUrls: [uploaded.body.url, ...uploadedMulti.body.urls],
         initialStock: 10,
       });
     expect(createdProd.status).toBe(201);
-    expect(createdProd.body.product.name).toBe('Gold Plated Ring');
+    expect(createdProd.body.product.name).toBe('Golden Glow – 3-Piece Earring Collection');
 
     const detail = await request(app).get(`/api/v1/catalogue/products/${sku.toLowerCase()}`);
     expect(detail.status).toBe(200);
     expect(detail.body.product.images.length).toBe(3);
+    expect(detail.body.product.brand).toBe('RoopRoom');
+    expect(detail.body.product.style).toBe('Minimal • Modern • Elegant');
+    expect(detail.body.product.highlights).toEqual([
+      'Elegant gold-tone finish',
+      'Three versatile earring styles',
+    ]);
 
     const createdId = createdProd.body.product.id;
     const archived = await request(app)

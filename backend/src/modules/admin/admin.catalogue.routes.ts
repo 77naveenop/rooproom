@@ -234,7 +234,8 @@ const productSchema = z.object({
   shortDescription: z.string().max(300).optional(),
   description: z.string().min(5),
   materialCare: z.string().max(400).optional(),
-  categoryId: z.string().min(1),
+  categoryId: z.string().min(1).optional(),
+  categoryName: z.string().trim().min(2).max(80).optional(),
   baseCostPrice: z.coerce.number().min(0),
   sellingPrice: z.coerce.number().min(1),
   mrp: z.coerce.number().min(1).optional().nullable(),
@@ -252,18 +253,62 @@ const productSchema = z.object({
   initialStock: z.coerce.number().int().min(0).default(20),
 });
 
+async function resolveCategoryId(
+  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0] | typeof prisma,
+  input: { categoryId?: string; categoryName?: string }
+): Promise<string | undefined> {
+  const cleanName = input.categoryName?.trim();
+  if (cleanName) {
+    const slug =
+      cleanName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+
+    const existing = await tx.category.findFirst({
+      where: {
+        OR: [
+          { slug },
+          { name: { equals: cleanName, mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (existing) {
+      if (!existing.isActive) {
+        await tx.category.update({ where: { id: existing.id }, data: { isActive: true } });
+      }
+      return existing.id;
+    }
+
+    const created = await tx.category.create({
+      data: {
+        name: cleanName,
+        slug,
+        isActive: true,
+      },
+    });
+    return created.id;
+  }
+
+  return input.categoryId;
+}
+
 adminCatalogueRouter.post(
   '/products',
   requirePermission('products:manage'),
   validateBody(productSchema),
   asyncHandler(async (req, res) => {
-    const { imageUrl, initialStock, ...data } = req.body;
+    const { imageUrl, initialStock, categoryId, categoryName, ...data } = req.body;
     const defaultLoc = await prisma.inventoryLocation.findFirst({ where: { isDefault: true } });
     if (!defaultLoc) throw new AppError('Default inventory location missing', 500);
 
     const created = await prisma.$transaction(async (tx) => {
+      const resolvedCategoryId = await resolveCategoryId(tx, { categoryId, categoryName });
+      if (!resolvedCategoryId) {
+        throw new AppError('Please specify a product category or type (e.g. Rings, Scrunchies)', 400, 'VALIDATION_ERROR');
+      }
       const product = await tx.product.create({
-        data: { ...data, isSampleData: false },
+        data: { ...data, categoryId: resolvedCategoryId, isSampleData: false },
       });
       if (imageUrl) {
         await tx.productImage.create({
@@ -312,10 +357,18 @@ adminCatalogueRouter.patch(
     const existing = await prisma.product.findUnique({ where: { id: String(req.params.id) } });
     if (!existing) throw new NotFoundError('Product not found');
 
-    const { imageUrl, initialStock: _ignored, ...updateData } = req.body;
+    const { imageUrl, initialStock: _ignored, categoryId, categoryName, ...updateData } = req.body;
+    const resolvedCategoryId =
+      categoryName || categoryId
+        ? await resolveCategoryId(prisma, { categoryId, categoryName })
+        : undefined;
+
     const updated = await prisma.product.update({
       where: { id: existing.id },
-      data: updateData,
+      data: {
+        ...updateData,
+        ...(resolvedCategoryId ? { categoryId: resolvedCategoryId } : {}),
+      },
     });
 
     if (imageUrl) {

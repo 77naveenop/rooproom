@@ -27,7 +27,7 @@ export function AdminProductsPage() {
     shortDescription: '',
     description: '',
     materialCare: '',
-    categoryId: '',
+    categoryName: '',
     baseCostPrice: '100',
     sellingPrice: '299',
     compareAtPrice: '399',
@@ -48,7 +48,7 @@ export function AdminProductsPage() {
       shortDescription: '',
       description: '',
       materialCare: '',
-      categoryId: catData?.categories[0]?.id || '',
+      categoryName: '',
       baseCostPrice: '100',
       sellingPrice: '299',
       compareAtPrice: '399',
@@ -71,7 +71,7 @@ export function AdminProductsPage() {
       shortDescription: p.shortDescription || '',
       description: p.description,
       materialCare: p.materialCare || '',
-      categoryId: p.categoryId,
+      categoryName: p.category?.name || '',
       baseCostPrice: String(p.baseCostPrice),
       sellingPrice: String(p.sellingPrice),
       compareAtPrice: String(p.compareAtPrice || ''),
@@ -116,6 +116,7 @@ export function AdminProductsPage() {
       }
       setShowForm(false);
       refetch();
+      queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
       queryClient.invalidateQueries({ queryKey: ['catalogue-home'] });
     } finally {
       setSaving(false);
@@ -149,9 +150,19 @@ export function AdminProductsPage() {
           <input required placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} className="input-boutique" />
           <input required placeholder="Product Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="input-boutique" />
           <input placeholder="URL Slug (auto if blank)" value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className="input-boutique" />
-          <select value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className="input-boutique">
-            {catData?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <div>
+            <input
+              required
+              list="rooproom-category-suggestions"
+              placeholder="Product Type / Category (e.g. Rings, Scrunchies)"
+              value={form.categoryName}
+              onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
+              className="input-boutique"
+            />
+            <datalist id="rooproom-category-suggestions">
+              {catData?.categories.map((c) => <option key={c.id} value={c.name} />)}
+            </datalist>
+          </div>
           <input required type="number" placeholder="Cost Price" value={form.baseCostPrice} onChange={(e) => setForm({ ...form, baseCostPrice: e.target.value })} className="input-boutique" />
           <input required type="number" placeholder="Selling Price" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} className="input-boutique" />
           <input type="number" placeholder="Compare-at / MRP" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} className="input-boutique" />

@@ -270,5 +270,23 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     expect(served.headers['content-type']).toContain('image/png');
     expect(served.headers['cache-control']).toContain('immutable');
     expect(Buffer.compare(served.body, pngBytes)).toBe(0);
+
+    const sku = `RR-RING-${Date.now()}`;
+    const createdProd = await request(app)
+      .post('/api/v1/admin/products')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sku,
+        name: 'Gold Plated Ring',
+        slug: sku.toLowerCase(),
+        description: 'Minimal everyday gold plated ring crafted for festive and daily wear.',
+        categoryName: 'Rings',
+        baseCostPrice: 120,
+        sellingPrice: 349,
+        imageUrl: uploaded.body.url,
+        initialStock: 10,
+      });
+    expect(createdProd.status).toBe(201);
+    expect(createdProd.body.product.name).toBe('Gold Plated Ring');
   });
 });

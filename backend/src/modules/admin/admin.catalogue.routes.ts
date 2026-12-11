@@ -301,6 +301,7 @@ const productSchema = z.object({
   imageUrl: z.string().optional(),
   imageUrls: z.array(z.string().min(1)).max(10).optional(),
   initialStock: z.coerce.number().int().min(0).default(20),
+  stockQty: z.coerce.number().int().min(0).optional(),
 });
 
 function normalizeImageUrls(imageUrls?: string[], imageUrl?: string): string[] {
@@ -371,6 +372,7 @@ adminCatalogueRouter.post(
       imageUrl,
       imageUrls,
       initialStock,
+      stockQty: _ignoredStockQty,
       categoryId,
       categoryName,
       brand,
@@ -407,6 +409,7 @@ adminCatalogueRouter.post(
           locationId: defaultLoc.id,
           productId: product.id,
           availableQty: initialStock,
+          safetyStock: 0,
         },
       });
       await tx.inventoryMovement.create({
@@ -450,6 +453,7 @@ adminCatalogueRouter.patch(
       imageUrl,
       imageUrls,
       initialStock: _ignored,
+      stockQty,
       categoryId,
       categoryName,
       brand,
@@ -500,6 +504,61 @@ adminCatalogueRouter.patch(
     }
 
     await saveProductExtraDetails(updated.id, { brand, style, highlights });
+
+    if (typeof stockQty === 'number' && stockQty >= 0) {
+      const existingInv = await prisma.inventory.findFirst({
+        where: { productId: existing.id, variantId: null },
+      });
+      if (existingInv) {
+        const delta = stockQty - existingInv.availableQty;
+        await prisma.$transaction(async (tx) => {
+          await tx.inventory.update({
+            where: { id: existingInv.id },
+            data: { availableQty: stockQty, safetyStock: 0 },
+          });
+          if (delta !== 0) {
+            await tx.inventoryMovement.create({
+              data: {
+                inventoryId: existingInv.id,
+                type: delta > 0 ? 'RESTOCK' : 'ADJUSTMENT',
+                quantityDelta: delta,
+                referenceType: 'PRODUCT_UPDATE',
+                referenceId: existing.id,
+                createdById: req.user!.id,
+                note: 'Updated product stock quantity',
+              },
+            });
+          }
+        });
+      } else {
+        const defaultLoc = await prisma.inventoryLocation.findFirst({ where: { isDefault: true } });
+        if (defaultLoc) {
+          await prisma.$transaction(async (tx) => {
+            const inv = await tx.inventory.create({
+              data: {
+                locationId: defaultLoc.id,
+                productId: existing.id,
+                availableQty: stockQty,
+                safetyStock: 0,
+              },
+            });
+            if (stockQty > 0) {
+              await tx.inventoryMovement.create({
+                data: {
+                  inventoryId: inv.id,
+                  type: 'RESTOCK',
+                  quantityDelta: stockQty,
+                  referenceType: 'PRODUCT_UPDATE',
+                  referenceId: existing.id,
+                  createdById: req.user!.id,
+                  note: 'Set initial product stock quantity',
+                },
+              });
+            }
+          });
+        }
+      }
+    }
 
     await recordAudit({
       actorUserId: req.user!.id,
@@ -570,6 +629,66 @@ adminCatalogueRouter.delete(
 );
 
 adminCatalogueRouter.post(
+  '/products/:id/stock',
+  requirePermission('products:manage'),
+  validateBody(
+    z.object({
+      quantityDelta: z.coerce.number().int().optional(),
+      stockQty: z.coerce.number().int().min(0).optional(),
+      note: z.string().max(200).optional(),
+    })
+  ),
+  asyncHandler(async (req, res) => {
+    const productId = String(req.params.id);
+    const product = await prisma.product.findUnique({ where: { id: productId } });
+    if (!product) throw new NotFoundError('Product not found');
+
+    const { quantityDelta, stockQty, note } = req.body;
+    let inv = await prisma.inventory.findFirst({ where: { productId, variantId: null } });
+    if (!inv) {
+      inv = await prisma.inventory.findFirst({ where: { productId } });
+    }
+    if (!inv) {
+      const defaultLoc = await prisma.inventoryLocation.findFirst({ where: { isDefault: true } });
+      if (!defaultLoc) throw new AppError('Default inventory location missing', 500);
+      inv = await prisma.inventory.create({
+        data: { locationId: defaultLoc.id, productId, availableQty: 0, safetyStock: 0 },
+      });
+    }
+
+    const nextQty =
+      typeof stockQty === 'number'
+        ? stockQty
+        : Math.max(0, inv.availableQty + (quantityDelta || 0));
+    const delta = nextQty - inv.availableQty;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const rec = await tx.inventory.update({
+        where: { id: inv!.id },
+        data: { availableQty: nextQty, safetyStock: 0 },
+      });
+      if (delta !== 0) {
+        await tx.inventoryMovement.create({
+          data: {
+            inventoryId: inv!.id,
+            type: delta > 0 ? 'RESTOCK' : 'ADJUSTMENT',
+            quantityDelta: delta,
+            referenceType: 'QUICK_STOCK_UPDATE',
+            referenceId: productId,
+            createdById: req.user!.id,
+            note: note || 'Quick stock adjustment from catalogue',
+          },
+        });
+      }
+      return rec;
+    });
+
+    invalidateCatalogueAndDashboardCache();
+    res.json({ inventory: updated, availableQty: updated.availableQty });
+  })
+);
+
+adminCatalogueRouter.post(
   '/products/:id/variants',
   requirePermission('products:manage'),
   validateBody(
@@ -604,6 +723,7 @@ adminCatalogueRouter.post(
           productId: product.id,
           variantId: v.id,
           availableQty: initialStock,
+          safetyStock: 0,
         },
       });
       await tx.inventoryMovement.create({

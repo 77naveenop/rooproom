@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../../config/prisma';
 import { AppError, NotFoundError } from '../../common/errors';
 import { hydrateCart } from '../cart/cart.routes';
+import { invalidateCacheByPrefix } from '../../common/cache';
 
 export interface CheckoutInput {
   userId?: string;
@@ -93,7 +94,7 @@ export async function checkoutOrder(input: CheckoutInput) {
           },
         });
 
-        if (!inv || inv.availableQty - inv.safetyStock < item.quantity) {
+        if (!inv || inv.availableQty < item.quantity) {
           throw new AppError(
             `Insufficient stock for ${item.name}${item.variantTitle ? ` (${item.variantTitle})` : ''}`,
             409,
@@ -201,6 +202,8 @@ export async function checkoutOrder(input: CheckoutInput) {
     { maxWait: 10000, timeout: 30000 }
   );
 
+  invalidateCacheByPrefix('catalogue:');
+  invalidateCacheByPrefix('admin-dash:');
   return order;
 }
 
@@ -252,5 +255,7 @@ export async function getOrderByNumber(orderNumber: string, userId?: string) {
   if (userId && order.userId && order.userId !== userId) {
     throw new NotFoundError('Order not found');
   }
+  invalidateCacheByPrefix('catalogue:');
+  invalidateCacheByPrefix('admin-dash:');
   return order;
 }

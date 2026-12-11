@@ -16,7 +16,7 @@ function serializeProduct(product: any) {
   const variants = (product.variants || []).map((v: any) => {
     const invRecords = product.inventory?.filter((i: any) => i.variantId === v.id) || [];
     const availableStock = invRecords.reduce(
-      (sum: number, i: any) => sum + Math.max(0, i.availableQty - i.safetyStock),
+      (sum: number, i: any) => sum + Math.max(0, i.availableQty),
       0
     );
     return {
@@ -37,7 +37,7 @@ function serializeProduct(product: any) {
     variants.length > 0
       ? variants.reduce((sum: number, v: any) => sum + v.availableStock, 0)
       : (product.inventory || []).reduce(
-          (sum: number, i: any) => sum + Math.max(0, i.availableQty - i.safetyStock),
+          (sum: number, i: any) => sum + Math.max(0, i.availableQty),
           0
         );
 
@@ -428,7 +428,7 @@ catalogueRouter.get(
     const base = env.frontendUrl.replace(/\/$/, '');
     const header = 'id,title,description,availability,condition,price,link,image_link,brand,product_type';
     const rows = products.map((p) => {
-      const stock = p.inventory.reduce((s, i) => s + Math.max(0, i.availableQty - i.safetyStock), 0);
+      const stock = p.inventory.reduce((s, i) => s + Math.max(0, i.availableQty), 0);
       const img = p.images.find((i) => i.isPrimary)?.url || p.images[0]?.url || '';
       const esc = (val: string) => `"${val.replace(/"/g, '""')}"`;
       return [

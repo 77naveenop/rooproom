@@ -71,6 +71,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshUser();
+    const onExpired = () => {
+      writeCachedUser(null);
+      setUser(null);
+      setLoading(false);
+    };
+    window.addEventListener('rooproom:auth-expired', onExpired);
+    return () => window.removeEventListener('rooproom:auth-expired', onExpired);
   }, []);
 
   const login = async (identifier: string, password: string) => {

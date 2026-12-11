@@ -20,6 +20,7 @@ export function AdminProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'DRAFT' | 'ARCHIVED'>('ALL');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -47,6 +48,7 @@ export function AdminProductsPage() {
   const openCreate = () => {
     setEditing(null);
     setUploadError(null);
+    setFormError(null);
     setUrlDraft('');
     setForm({
       sku: `RR-NEW-${Math.floor(100 + Math.random() * 899)}`,
@@ -63,7 +65,7 @@ export function AdminProductsPage() {
       sellingPrice: '299',
       compareAtPrice: '399',
       weightGrams: '45',
-      initialStock: '25',
+      initialStock: '10',
       imageUrls: [],
       isFeatured: false,
       isNewArrival: true,
@@ -73,8 +75,10 @@ export function AdminProductsPage() {
   };
 
   const openEdit = (p: any) => {
+    const currentStock = (p.inventory || []).reduce((s: number, i: any) => s + (i.availableQty || 0), 0);
     setEditing(p);
     setUploadError(null);
+    setFormError(null);
     setUrlDraft('');
     setForm({
       sku: p.sku,
@@ -91,7 +95,7 @@ export function AdminProductsPage() {
       sellingPrice: String(p.sellingPrice),
       compareAtPrice: String(p.compareAtPrice || ''),
       weightGrams: String(p.weightGrams || 45),
-      initialStock: '0',
+      initialStock: String(currentStock),
       imageUrls: (p.images || []).map((img: any) => img.url).filter(Boolean),
       isFeatured: Boolean(p.isFeatured),
       isNewArrival: p.isNewArrival,
@@ -155,14 +159,17 @@ export function AdminProductsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     try {
       const finalImages = [...form.imageUrls];
       if (urlDraft.trim() && !finalImages.includes(urlDraft.trim()) && finalImages.length < 10) {
         finalImages.push(urlDraft.trim());
       }
       const { highlightsText, ...restForm } = form;
+      const qtyNum = Math.max(0, Number(form.initialStock || 0));
       const payload = {
         ...restForm,
+        stockQty: qtyNum,
         highlights: highlightsText,
         imageUrls: finalImages,
         slug: form.slug || form.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
@@ -177,8 +184,24 @@ export function AdminProductsPage() {
       setUrlDraft('');
       invalidateProductViews();
       queryClient.invalidateQueries({ queryKey: ['product'] });
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not save product. Please sign in again if your session expired.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleQuickStockAdjust = async (productId: string, delta: number) => {
+    setFormError(null);
+    try {
+      await apiFetch(`/admin/products/${productId}/stock`, {
+        method: 'POST',
+        body: JSON.stringify({ quantityDelta: delta }),
+      });
+      invalidateProductViews();
+      queryClient.invalidateQueries({ queryKey: ['product'] });
+    } catch (err: any) {
+      setFormError(err?.message || 'Could not update stock quantity.');
     }
   };
 
@@ -243,6 +266,12 @@ export function AdminProductsPage() {
         ))}
       </div>
 
+      {formError ? (
+        <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-xs text-red-700">
+          {formError}
+        </div>
+      ) : null}
+
       {showForm ? (
         <form onSubmit={handleSave} className="grid gap-4 rounded-2xl border border-espresso/15 bg-white p-6 sm:grid-cols-2">
           <h2 className="font-serif text-2xl sm:col-span-2">{editing ? `Edit ${editing.name}` : 'Create Product'}</h2>
@@ -268,11 +297,32 @@ export function AdminProductsPage() {
           <input required type="number" placeholder="Cost Price" value={form.baseCostPrice} onChange={(e) => setForm({ ...form, baseCostPrice: e.target.value })} className="input-boutique" />
           <input required type="number" placeholder="Selling Price" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} className="input-boutique" />
           <input type="number" placeholder="Compare-at / MRP" value={form.compareAtPrice} onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })} className="input-boutique" />
-          {!editing ? (
-            <input type="number" placeholder="Initial Stock" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} className="input-boutique" />
-          ) : (
-            <input type="number" placeholder="Weight (grams)" value={form.weightGrams} onChange={(e) => setForm({ ...form, weightGrams: e.target.value })} className="input-boutique" />
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              required
+              type="number"
+              min={0}
+              placeholder="Stock Quantity"
+              value={form.initialStock}
+              onChange={(e) => setForm({ ...form, initialStock: e.target.value })}
+              className="input-boutique flex-1 min-w-[120px]"
+            />
+            {[1, 5, 10].map((inc) => (
+              <button
+                key={inc}
+                type="button"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    initialStock: String(Math.max(0, Number(prev.initialStock || 0)) + inc),
+                  }))
+                }
+                className="rounded-xl border border-espresso/20 bg-sand/30 px-2.5 py-2 text-xs font-semibold text-espresso hover:bg-espresso hover:text-ivory"
+              >
+                +{inc}
+              </button>
+            ))}
+          </div>
           <div className="space-y-3 rounded-xl border border-espresso/15 bg-sand/20 p-4 sm:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-espresso/75">
@@ -479,8 +529,22 @@ export function AdminProductsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-espresso">{p.name}</p>
                   <p className="font-mono text-[11px] text-espresso/60">{p.sku} • {p.category?.name || 'Uncategorised'}</p>
-                  <p className="mt-1 text-xs">
-                    {formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong> • Stock: {totalStock}
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                    <span>{formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong> • Stock: <strong>{totalStock}</strong></span>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickStockAdjust(p.id, 1)}
+                      className="rounded-full border border-espresso/20 bg-sand/40 px-2 py-0.5 text-[10px] font-semibold hover:bg-espresso hover:text-ivory"
+                    >
+                      +1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickStockAdjust(p.id, 5)}
+                      className="rounded-full border border-espresso/20 bg-sand/40 px-2 py-0.5 text-[10px] font-semibold hover:bg-espresso hover:text-ivory"
+                    >
+                      +5
+                    </button>
                   </p>
                 </div>
                 <button onClick={() => handleToggleStatus(p)} className="shrink-0 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-medium">
@@ -555,7 +619,23 @@ export function AdminProductsPage() {
                   <td className="p-3.5">{p.category?.name}</td>
                   <td className="p-3.5">
                     <div>{formatINR(p.baseCostPrice)} / <strong>{formatINR(p.sellingPrice)}</strong></div>
-                    <p className="text-xs text-espresso/60">Stock: {totalStock}</p>
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-espresso/75">
+                      <span>Stock: <strong>{totalStock}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockAdjust(p.id, 1)}
+                        className="rounded-full border border-espresso/20 bg-sand/40 px-2 py-0.5 text-[10px] font-semibold hover:bg-espresso hover:text-ivory"
+                      >
+                        +1
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickStockAdjust(p.id, 5)}
+                        className="rounded-full border border-espresso/20 bg-sand/40 px-2 py-0.5 text-[10px] font-semibold hover:bg-espresso hover:text-ivory"
+                      >
+                        +5
+                      </button>
+                    </div>
                   </td>
                   <td className="p-3.5">
                     <button onClick={() => handleToggleStatus(p)} className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-medium">

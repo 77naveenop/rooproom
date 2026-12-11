@@ -95,7 +95,7 @@ export async function exportChannelProductsCsv(channelCode: string): Promise<str
   for (const p of products) {
     const map = p.channelMappings.find((m) => !m.variantId);
     const totalStock = p.inventory.reduce(
-      (sum, i) => sum + Math.max(0, i.availableQty - i.safetyStock),
+      (sum, i) => sum + Math.max(0, i.availableQty),
       0
     );
     const allocated = map?.allocatedStock !== null && map?.allocatedStock !== undefined

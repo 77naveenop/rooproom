@@ -21,6 +21,43 @@ export function setTokens(accessToken: string, refreshToken: string) {
 export function clearTokens() {
   localStorage.removeItem('rooproom_access_token');
   localStorage.removeItem('rooproom_refresh_token');
+  try {
+    sessionStorage.removeItem('rooproom_user_cache');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function refreshAccessTokenSingleFlight(): Promise<string | null> {
+  if (refreshInFlight) return refreshInFlight;
+
+  refreshInFlight = (async () => {
+    const refreshToken = localStorage.getItem('rooproom_refresh_token');
+    if (!refreshToken) return null;
+    try {
+      const rRes = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!rRes.ok) {
+        clearTokens();
+        window.dispatchEvent(new Event('rooproom:auth-expired'));
+        return null;
+      }
+      const rData = await rRes.json();
+      setTokens(rData.accessToken, rData.refreshToken);
+      return rData.accessToken as string;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
 }
 
 export function captureRefFromUrl() {
@@ -84,24 +121,16 @@ export async function apiFetch<T = any>(
   });
 
   if (res.status === 401 && localStorage.getItem('rooproom_refresh_token')) {
-    const refreshToken = localStorage.getItem('rooproom_refresh_token');
-    const rRes = await fetch(`${API_BASE}/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (rRes.ok) {
-      const rData = await rRes.json();
-      setTokens(rData.accessToken, rData.refreshToken);
-      headers['Authorization'] = `Bearer ${rData.accessToken}`;
+    const newAccessToken = await refreshAccessTokenSingleFlight();
+    if (newAccessToken) {
+      headers['Authorization'] = `Bearer ${newAccessToken}`;
       const retry = await fetch(`${API_BASE}${path}`, { ...options, headers });
       if (!retry.ok) {
         const errBody = await retry.json().catch(() => ({}));
         throw new Error(errBody?.error?.message || `Request failed (${retry.status})`);
       }
-      return retry.json();
-    } else {
-      clearTokens();
+      const retryCt = retry.headers.get('content-type') || '';
+      return retryCt.includes('application/json') ? retry.json() : (retry.text() as unknown as T);
     }
   }
 

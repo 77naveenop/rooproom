@@ -296,13 +296,15 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
         baseCostPrice: 120,
         sellingPrice: 349,
         imageUrls: [uploaded.body.url, ...uploadedMulti.body.urls],
-        initialStock: 10,
+        initialStock: 1,
       });
     expect(createdProd.status).toBe(201);
     expect(createdProd.body.product.name).toBe('Golden Glow – 3-Piece Earring Collection');
 
     const detail = await request(app).get(`/api/v1/catalogue/products/${sku.toLowerCase()}`);
     expect(detail.status).toBe(200);
+    expect(detail.body.product.inStock).toBe(true);
+    expect(detail.body.product.totalStock).toBe(1);
     expect(detail.body.product.images.length).toBe(3);
     expect(detail.body.product.brand).toBe('RoopRoom');
     expect(detail.body.product.style).toBe('Minimal • Modern • Elegant');
@@ -312,6 +314,23 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     ]);
 
     const createdId = createdProd.body.product.id;
+    const incStock = await request(app)
+      .post(`/api/v1/admin/products/${createdId}/stock`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantityDelta: 4 });
+    expect(incStock.status).toBe(200);
+    expect(incStock.body.availableQty).toBe(5);
+
+    const setStock = await request(app)
+      .patch(`/api/v1/admin/products/${createdId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ stockQty: 8 });
+    expect(setStock.status).toBe(200);
+
+    const updatedDetail = await request(app).get(`/api/v1/catalogue/products/${sku.toLowerCase()}`);
+    expect(updatedDetail.status).toBe(200);
+    expect(updatedDetail.body.product.totalStock).toBe(8);
+    expect(updatedDetail.body.product.inStock).toBe(true);
     const archived = await request(app)
       .post(`/api/v1/admin/products/${createdId}/archive`)
       .set('Authorization', `Bearer ${adminToken}`);

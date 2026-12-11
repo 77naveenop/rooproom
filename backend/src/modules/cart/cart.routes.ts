@@ -134,7 +134,7 @@ async function formatCart(cart: HydratedCartRecord) {
       ? item.variant.inventory
       : item.product.inventory;
     const stock = invList.reduce(
-      (sum, inv) => sum + Math.max(0, inv.availableQty - inv.safetyStock),
+      (sum, inv) => sum + Math.max(0, inv.availableQty),
       0
     );
 
@@ -254,7 +254,7 @@ cartRouter.post(
       ? product.inventory.filter((i) => i.variantId === variant.id)
       : product.inventory;
     const availableStock = invRecords.reduce(
-      (s, i) => s + Math.max(0, i.availableQty - i.safetyStock),
+      (s, i) => s + Math.max(0, i.availableQty),
       0
     );
 
@@ -327,7 +327,7 @@ cartRouter.patch(
       await prisma.cartItem.delete({ where: { id: item.id } });
     } else {
       const invList = item.variant ? item.variant.inventory : item.product.inventory;
-      const stock = invList.reduce((s, i) => s + Math.max(0, i.availableQty - i.safetyStock), 0);
+      const stock = invList.reduce((s, i) => s + Math.max(0, i.availableQty), 0);
       if (req.body.quantity > stock) {
         throw new AppError(`Only ${stock} units available`, 409, 'INSUFFICIENT_STOCK');
       }

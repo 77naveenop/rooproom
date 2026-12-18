@@ -108,89 +108,54 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Shop by Category */}
+      {/* New Arrivals */}
       <section className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-16 lg:px-8">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Curated Essentials</p>
-            <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">Shop by Category</h2>
+            <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Fresh from the Atelier</p>
+            <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">New Arrivals</h2>
           </div>
-          <Link to="/shop" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
-            View Full Catalogue <ArrowRight className="h-4 w-4" />
+          <Link to="/shop?sort=newest" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
+            Explore New In <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
 
         {isLoading ? (
-          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-            {[1, 2, 3, 4, 5].map((i) => (
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6">
+            {[1, 2, 3, 4].map((i) => (
               <div key={i} className="aspect-[5/4] animate-pulse rounded-xl bg-sand/70 sm:aspect-[4/5] sm:rounded-2xl" />
             ))}
           </div>
         ) : error ? (
-          <div className="mt-8 rounded-2xl border border-terracotta/30 bg-sand/40 p-6 text-sm text-espresso">
-            Unable to load boutique catalogue right now. Please ensure the backend server is running.
+          <div className="mt-6 rounded-2xl border border-terracotta/30 bg-sand/40 p-6 text-sm text-espresso">
+            Unable to load boutique catalogue right now. Please try again shortly.
           </div>
         ) : (
-          <div className="mt-6 grid grid-cols-2 gap-2.5 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
-            {data?.categories.map((cat) => (
-              <Link
-                key={cat.id}
-                to={`/shop?category=${cat.slug}`}
-                className="group relative overflow-hidden rounded-xl border border-espresso/10 bg-white/80 transition hover:-translate-y-0.5 hover:shadow-soft sm:rounded-2xl"
-              >
-                <div className="aspect-[5/4] overflow-hidden bg-sand/40 sm:aspect-[4/5]">
-                  <img
-                    src={cat.imageUrl || '/images/placeholder.svg'}
-                    alt={cat.name}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="p-3.5 text-center">
-                  <h3 className="font-serif text-xl font-medium text-espresso">{cat.name}</h3>
-                  <p className="text-xs text-espresso/60">{cat.productCount} designs</p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* New Arrivals */}
-      <section className="bg-sand/45 py-10 sm:py-16">
-        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Fresh from the Atelier</p>
-              <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">New Arrivals</h2>
-            </div>
-            <Link to="/shop?sort=newest" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
-              Explore New In <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
           <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6 [&>*:nth-child(n+5)]:lg:hidden">
             {data?.newArrivals.slice(0, 6).map((p) => (
               <ProductCard key={p.id} product={p} />
             ))}
           </div>
-        </div>
+        )}
       </section>
 
       {/* Best Sellers */}
-      <section className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-16 lg:px-8">
-        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Most Loved</p>
-            <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">Best Sellers</h2>
+      <section className="bg-sand/45 py-10 sm:py-16">
+        <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end sm:gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-terracotta">Most Loved</p>
+              <h2 className="mt-1 font-serif text-3xl font-medium text-espresso sm:text-4xl">Best Sellers</h2>
+            </div>
+            <Link to="/shop?sort=best_selling" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
+              Shop Favourites <ArrowRight className="h-4 w-4" />
+            </Link>
           </div>
-          <Link to="/shop?sort=best_selling" className="inline-flex items-center gap-1.5 text-sm font-medium text-terracotta hover:text-espresso">
-            Shop Favourites <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-        <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6 [&>*:nth-child(n+5)]:lg:hidden">
-          {data?.bestSellers.slice(0, 6).map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-8 sm:gap-5 lg:grid-cols-4 lg:gap-6 [&>*:nth-child(n+5)]:lg:hidden">
+            {data?.bestSellers.slice(0, 6).map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
         </div>
       </section>
 

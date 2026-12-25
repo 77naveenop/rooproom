@@ -65,13 +65,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </button>
 
             <nav className="hidden items-center gap-5 lg:flex">
-              <NavLink to="/shop" className={navLinkClass}>
+              <NavLink
+                to="/shop"
+                onMouseEnter={() => { import('../pages/ShopPage').catch(() => {}); }}
+                className={navLinkClass}
+              >
                 Shop
               </NavLink>
-              <NavLink to="/collections" className={navLinkClass}>
+              <NavLink
+                to="/collections"
+                onMouseEnter={() => { import('../pages/StaticPages').catch(() => {}); }}
+                className={navLinkClass}
+              >
                 Collections
               </NavLink>
-              <NavLink to="/customise" className={navLinkClass}>
+              <NavLink
+                to="/customise"
+                onMouseEnter={() => { import('../pages/CustomisePage').catch(() => {}); }}
+                className={navLinkClass}
+              >
                 Customise
               </NavLink>
             </nav>

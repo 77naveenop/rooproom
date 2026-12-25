@@ -23,6 +23,7 @@ export const adminCatalogueRouter = Router();
 function invalidateCatalogueAndDashboardCache() {
   invalidateCacheByPrefix('catalogue:');
   invalidateCacheByPrefix('admin-dash:');
+  invalidateCacheByPrefix('admin-cat:');
 }
 
 function getDateRange(preset?: string, from?: string, to?: string): { start: Date; end: Date } {
@@ -79,6 +80,7 @@ adminCatalogueRouter.get(
       }),
       prisma.product.count({ where: { status: { not: 'ARCHIVED' } } }),
       prisma.inventory.findMany({
+        where: { availableQty: { lte: 25 } },
         select: {
           id: true,
           availableQty: true,
@@ -176,7 +178,7 @@ adminCatalogueRouter.get(
         revenue: Number(t._sum.lineTotal || 0),
       })),
     };
-    setCached(dashCacheKey, payload, 15_000);
+    setCached(dashCacheKey, payload, 30_000);
     res.json(payload);
   })
 );
@@ -229,6 +231,13 @@ adminCatalogueRouter.get(
   '/products',
   requirePermission('products:manage'),
   asyncHandler(async (_req, res) => {
+    const cacheKey = 'admin-cat:products';
+    const cached = getCached<any>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     const products = await prisma.product.findMany({
       select: {
         id: true,
@@ -259,7 +268,7 @@ adminCatalogueRouter.get(
       orderBy: { createdAt: 'desc' },
     });
     const extraMap = await getProductExtraDetailsMap(products.map((p) => p.id));
-    res.json({
+    const payload = {
       products: products.map((p) => {
         const extra = extraMap.get(p.id);
         return {
@@ -269,7 +278,9 @@ adminCatalogueRouter.get(
           highlights: extra?.highlights || [],
         };
       }),
-    });
+    };
+    setCached(cacheKey, payload, 30_000);
+    res.json(payload);
   })
 );
 
@@ -748,11 +759,19 @@ adminCatalogueRouter.get(
   '/categories',
   requirePermission('categories:manage'),
   asyncHandler(async (_req, res) => {
+    const cacheKey = 'admin-cat:categories';
+    const cached = getCached<any>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
     const categories = await prisma.category.findMany({
       orderBy: { sortOrder: 'asc' },
       include: { _count: { select: { products: true } } },
     });
-    res.json({ categories });
+    const payload = { categories };
+    setCached(cacheKey, payload, 30_000);
+    res.json(payload);
   })
 );
 

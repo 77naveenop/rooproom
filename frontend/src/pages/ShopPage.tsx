@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { publicFetch, readLocalCache } from '../lib/api';
+import { useEffect } from 'react';
+import { publicFetch, readLocalCache, writeLocalCache } from '../lib/api';
 import { ProductCard, ProductSummary } from '../components/ProductCard';
 
 interface ShopResponse {
@@ -29,7 +30,18 @@ export function ShopPage() {
 
   const { data, isLoading } = useQuery<ShopResponse>({
     queryKey: ['shop-products', q, category, sort, page],
-    queryFn: () => {
+    queryFn: async () => {
+      if (isDefaultShopView) {
+        const pre = (window as any).__RR_SHOP_PREFETCH;
+        if (pre) {
+          delete (window as any).__RR_SHOP_PREFETCH;
+          const resolved = await pre;
+          if (resolved) {
+            writeLocalCache('shop_default', resolved);
+            return resolved;
+          }
+        }
+      }
       const params = new URLSearchParams({
         ...(q ? { q } : {}),
         ...(category && category !== 'all' ? { category } : {}),
@@ -45,6 +57,13 @@ export function ShopPage() {
     placeholderData: (prev) =>
       prev ?? (isDefaultShopView ? readLocalCache<ShopResponse>('shop_default') : undefined),
   });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      import('./ProductDetailPage').catch(() => {});
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-8 sm:px-6 sm:py-10 lg:px-8">

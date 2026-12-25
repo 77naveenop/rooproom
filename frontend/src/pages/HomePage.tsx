@@ -1,7 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles, Instagram, CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiFetch, publicFetch, readLocalCache, writeLocalCache } from '../lib/api';
 import { ProductCard, ProductSummary } from '../components/ProductCard';
 
@@ -19,6 +19,7 @@ interface HomePayload {
 }
 
 export function HomePage() {
+  const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery<HomePayload>({
     queryKey: ['catalogue-home'],
     queryFn: async () => {
@@ -35,6 +36,21 @@ export function HomePage() {
     },
     placeholderData: () => readLocalCache<HomePayload>('home'),
   });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      import('./ShopPage').catch(() => {});
+      import('./ProductDetailPage').catch(() => {});
+      queryClient
+        .prefetchQuery({
+          queryKey: ['shop-products', '', 'all', 'newest', 1],
+          queryFn: () =>
+            publicFetch('/catalogue/products?sort=newest&page=1&limit=12', 'shop_default'),
+        })
+        .catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [queryClient]);
 
   const [email, setEmail] = useState('');
   const [subMsg, setSubMsg] = useState<string | null>(null);

@@ -32,20 +32,31 @@ async function issueTokens(userId: string, email: string) {
   return { accessToken, refreshToken: rawRefresh };
 }
 
+import { getCached, setCached, invalidateCacheByPrefix } from '../../common/cache';
+
 export async function formatUserProfile(userId: string) {
+  const cacheKey = `auth:profile:${userId}`;
+  const cached = getCached<any>(cacheKey);
+  if (cached) return cached;
+
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phone: true,
       userRoles: {
-        include: {
+        select: {
           role: {
-            include: {
-              rolePermissions: { include: { permission: true } },
+            select: {
+              slug: true,
+              rolePermissions: { select: { permission: { select: { code: true } } } },
             },
           },
         },
       },
-      affiliate: true,
+      affiliate: { select: { status: true, referralCode: true } },
     },
   });
 
@@ -56,7 +67,7 @@ export async function formatUserProfile(userId: string) {
     new Set(user.userRoles.flatMap((ur) => ur.role.rolePermissions.map((rp) => rp.permission.code)))
   );
 
-  return {
+  const profile = {
     id: user.id,
     name: user.name,
     email: user.email,
@@ -67,6 +78,12 @@ export async function formatUserProfile(userId: string) {
     affiliateStatus: user.affiliate?.status ?? null,
     referralCode: user.affiliate?.referralCode ?? null,
   };
+  setCached(cacheKey, profile, 30_000);
+  return profile;
+}
+
+export function invalidateUserProfileCache(userId?: string) {
+  invalidateCacheByPrefix(userId ? `auth:profile:${userId}` : 'auth:profile:');
 }
 
 export async function registerCustomer(input: {

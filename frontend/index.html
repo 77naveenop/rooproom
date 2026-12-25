@@ -13,6 +13,7 @@
     <link rel="icon" type="image/png" href="/images/rooproom-favicon.png" />
     <link rel="apple-touch-icon" href="/images/rooproom-favicon.png" />
     <link rel="preload" as="image" href="/images/rooproom-logo-gold.png" />
+    <link rel="preload" as="image" href="/images/hero-rooproom.jpg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -30,6 +31,10 @@
     <script>
       if (window.location.pathname === '/') {
         window.__RR_HOME_PREFETCH = fetch('/api/v1/catalogue/home')
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .catch(function () { return null; });
+      } else if (window.location.pathname === '/shop' && !window.location.search) {
+        window.__RR_SHOP_PREFETCH = fetch('/api/v1/catalogue/products?sort=newest&page=1&limit=12')
           .then(function (r) { return r.ok ? r.json() : null; })
           .catch(function () { return null; });
       }

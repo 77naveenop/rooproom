@@ -1,32 +1,62 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Check, MapPin, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { apiFetch, formatINR } from '../lib/api';
+import { apiFetch, formatINR, publicFetch, readLocalCache } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { ProductCard, ProductSummary } from '../components/ProductCard';
 
+type ProductDetailResponse = {
+  product: ProductSummary & {
+    description: string;
+    materialCare?: string;
+    brand?: string | null;
+    style?: string | null;
+    highlights?: string[];
+    totalStock: number;
+    reviews: Array<{ id: string; rating: number; title?: string; comment: string; authorName: string; createdAt: string }>;
+  };
+  related: ProductSummary[];
+};
+
 export function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { addToCart } = useCart();
   const { user } = useAuth();
 
-  const { data, isLoading, refetch } = useQuery<{
-    product: ProductSummary & {
-      description: string;
-      materialCare?: string;
-      brand?: string | null;
-      style?: string | null;
-      highlights?: string[];
-      totalStock: number;
-      reviews: Array<{ id: string; rating: number; title?: string; comment: string; authorName: string; createdAt: string }>;
+  const findCachedProductPreview = (): ProductDetailResponse | undefined => {
+    if (!slug) return undefined;
+    const local = readLocalCache<ProductDetailResponse>(`prod_${slug}`);
+    if (local) return local;
+
+    const homeData = queryClient.getQueryData<any>(['catalogue-home']) || readLocalCache<any>('home');
+    const shopQueries = queryClient.getQueriesData<any>({ queryKey: ['shop-products'] });
+    const candidates: ProductSummary[] = [
+      ...(homeData?.newArrivals || []),
+      ...(homeData?.bestSellers || []),
+      ...(homeData?.featured || []),
+      ...shopQueries.flatMap(([, d]) => d?.items || []),
+    ];
+    const match = candidates.find((p) => p.slug === slug);
+    if (!match) return undefined;
+    return {
+      product: {
+        ...match,
+        description: match.shortDescription || '',
+        totalStock: (match as any).totalStock ?? (match.inStock ? 1 : 0),
+        reviews: [],
+      },
+      related: [],
     };
-    related: ProductSummary[];
-  }>({
+  };
+
+  const { data, isLoading, refetch } = useQuery<ProductDetailResponse>({
     queryKey: ['product', slug],
-    queryFn: () => apiFetch(`/catalogue/products/${slug}`),
+    queryFn: () => publicFetch(`/catalogue/products/${slug}`, slug ? `prod_${slug}` : undefined),
+    placeholderData: findCachedProductPreview,
   });
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);

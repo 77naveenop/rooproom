@@ -78,15 +78,23 @@ export async function saveProductExtraDetails(
 }
 
 export async function getProductExtraDetails(productId: string): Promise<ProductExtraDetails> {
-  await ensureProductDetailsTable();
-  const rows = await prisma.$queryRaw<
-    Array<{ brand: string | null; style: string | null; highlights_json: string }>
-  >`
-    SELECT "brand", "style", "highlights_json"
-    FROM "product_details"
-    WHERE "product_id" = ${productId}
-    LIMIT 1
-  `;
+  let rows: Array<{ brand: string | null; style: string | null; highlights_json: string }> = [];
+  try {
+    rows = await prisma.$queryRaw<
+      Array<{ brand: string | null; style: string | null; highlights_json: string }>
+    >`
+      SELECT "brand", "style", "highlights_json"
+      FROM "product_details"
+      WHERE "product_id" = ${productId}
+      LIMIT 1
+    `;
+  } catch (err: any) {
+    if (err?.code === 'P2010' || String(err?.message || '').includes('42P01') || String(err?.message || '').includes('does not exist')) {
+      await ensureProductDetailsTable();
+      return { brand: null, style: null, highlights: [] };
+    }
+    throw err;
+  }
 
   if (!rows || rows.length === 0) {
     return { brand: null, style: null, highlights: [] };
@@ -108,14 +116,22 @@ export async function getProductExtraDetailsMap(
 ): Promise<Map<string, ProductExtraDetails>> {
   const map = new Map<string, ProductExtraDetails>();
   if (productIds.length === 0) return map;
-  await ensureProductDetailsTable();
 
-  const rows = await prisma.$queryRaw<
-    Array<{ product_id: string; brand: string | null; style: string | null; highlights_json: string }>
-  >`
-    SELECT "product_id", "brand", "style", "highlights_json"
-    FROM "product_details"
-  `;
+  let rows: Array<{ product_id: string; brand: string | null; style: string | null; highlights_json: string }> = [];
+  try {
+    rows = await prisma.$queryRaw<
+      Array<{ product_id: string; brand: string | null; style: string | null; highlights_json: string }>
+    >`
+      SELECT "product_id", "brand", "style", "highlights_json"
+      FROM "product_details"
+    `;
+  } catch (err: any) {
+    if (err?.code === 'P2010' || String(err?.message || '').includes('42P01') || String(err?.message || '').includes('does not exist')) {
+      await ensureProductDetailsTable();
+      return map;
+    }
+    throw err;
+  }
 
   const idSet = new Set(productIds);
   for (const row of rows || []) {

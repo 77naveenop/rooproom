@@ -77,8 +77,8 @@ export function ensureMediaTable(): Promise<void> {
 }
 
 const mediaMemoryCache = new Map<string, { id: string; mimeType: string; data: Buffer }>();
-const MAX_MEDIA_CACHE_ENTRIES = 40;
-const MAX_MEDIA_CACHE_BYTES = 8 * 1024 * 1024;
+const MAX_MEDIA_CACHE_ENTRIES = 60;
+const MAX_MEDIA_CACHE_BYTES = 12 * 1024 * 1024;
 let currentMediaCacheBytes = 0;
 
 function cacheMediaEntry(entry: { id: string; mimeType: string; data: Buffer }) {
@@ -135,15 +135,24 @@ export async function getUploadedMediaById(id: string): Promise<{
   const mem = mediaMemoryCache.get(id);
   if (mem) return mem;
 
-  await ensureMediaTable();
-  const rows = await prisma.$queryRaw<
-    Array<{ id: string; mime_type: string; data: Uint8Array | Buffer }>
-  >`
-    SELECT "id", "mime_type", "data"
-    FROM "uploaded_media"
-    WHERE "id" = ${id}
-    LIMIT 1
-  `;
+  let rows: Array<{ id: string; mime_type: string; data: Uint8Array | Buffer }> = [];
+  try {
+    rows = await prisma.$queryRaw<
+      Array<{ id: string; mime_type: string; data: Uint8Array | Buffer }>
+    >`
+      SELECT "id", "mime_type", "data"
+      FROM "uploaded_media"
+      WHERE "id" = ${id}
+      LIMIT 1
+    `;
+  } catch (err: any) {
+    // Only run DDL if table doesn't exist yet on a fresh DB
+    if (err?.code === 'P2010' || String(err?.message || '').includes('42P01') || String(err?.message || '').includes('does not exist')) {
+      await ensureMediaTable();
+      return null;
+    }
+    throw err;
+  }
 
   if (!rows || rows.length === 0) return null;
   const row = rows[0];

@@ -100,44 +100,85 @@ catalogueRouter.get(
   })
 );
 
+const productSummarySelect = {
+  id: true,
+  sku: true,
+  name: true,
+  slug: true,
+  shortDescription: true,
+  sellingPrice: true,
+  mrp: true,
+  compareAtPrice: true,
+  taxRate: true,
+  weightGrams: true,
+  tags: true,
+  isFeatured: true,
+  isNewArrival: true,
+  isBestSeller: true,
+  isSampleData: true,
+  createdAt: true,
+  category: { select: { id: true, name: true, slug: true } },
+  images: {
+    select: { id: true, url: true, altText: true, sortOrder: true, isPrimary: true },
+    orderBy: { sortOrder: 'asc' as const },
+  },
+  variants: {
+    where: { isActive: true },
+    select: {
+      id: true,
+      sku: true,
+      title: true,
+      colorName: true,
+      colorHex: true,
+      size: true,
+      pattern: true,
+      sellingPrice: true,
+      mrp: true,
+    },
+  },
+  inventory: {
+    select: { variantId: true, availableQty: true },
+  },
+};
+
 catalogueRouter.get(
   '/home',
   asyncHandler(async (_req, res) => {
     const cacheKey = 'catalogue:home';
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     if (cached) {
       res.json(cached);
       return;
     }
 
-    const [categories, newArrivalsRaw, bestSellersRaw, featured] = await Promise.all([
+    const [categories, activeProducts] = await Promise.all([
       prisma.category.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
-        include: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          description: true,
+          imageUrl: true,
           _count: { select: { products: { where: { status: 'ACTIVE' } } } },
         },
       }),
       prisma.product.findMany({
-        where: { status: 'ACTIVE', isNewArrival: true },
-        take: 8,
-        orderBy: { createdAt: 'desc' },
-        include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
-      }),
-      prisma.product.findMany({
-        where: { status: 'ACTIVE', isBestSeller: true },
-        take: 8,
-        orderBy: { createdAt: 'asc' },
-        include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
-      }),
-      prisma.product.findMany({
         where: { status: 'ACTIVE' },
-        take: 8,
         orderBy: { createdAt: 'desc' },
-        include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
+        take: 24,
+        select: productSummarySelect,
       }),
     ]);
+
+    const featured = activeProducts.slice(0, 8);
+    const newArrivalsRaw = activeProducts.filter((p) => p.isNewArrival).slice(0, 8);
+    const bestSellersRaw = activeProducts
+      .filter((p) => p.isBestSeller)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .slice(0, 8);
 
     const newArrivals = newArrivalsRaw.length > 0 ? newArrivalsRaw : featured;
     const bestSellers = bestSellersRaw.length > 0 ? bestSellersRaw : featured;
@@ -155,7 +196,7 @@ catalogueRouter.get(
       bestSellers: bestSellers.map(serializeProduct),
       featured: featured.map(serializeProduct),
     };
-    setCached(cacheKey, payload, 45_000);
+    setCached(cacheKey, payload, 60_000);
     res.json(payload);
   })
 );
@@ -165,7 +206,7 @@ catalogueRouter.get(
   asyncHandler(async (_req, res) => {
     const cacheKey = 'catalogue:categories';
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     if (cached) {
       res.json(cached);
       return;
@@ -174,7 +215,14 @@ catalogueRouter.get(
     const categories = await prisma.category.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
-      include: { _count: { select: { products: { where: { status: 'ACTIVE' } } } } },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        imageUrl: true,
+        _count: { select: { products: { where: { status: 'ACTIVE' } } } },
+      },
     });
     const payload = {
       categories: categories.map((c) => ({
@@ -186,7 +234,7 @@ catalogueRouter.get(
         productCount: c._count.products,
       })),
     };
-    setCached(cacheKey, payload, 30_000);
+    setCached(cacheKey, payload, 60_000);
     res.json(payload);
   })
 );
@@ -196,7 +244,7 @@ catalogueRouter.get(
   asyncHandler(async (req, res) => {
     const cacheKey = `catalogue:products:${req.originalUrl}`;
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     if (cached) {
       res.json(cached);
       return;
@@ -259,12 +307,7 @@ catalogueRouter.get(
     const allMatches = await prisma.product.findMany({
       where,
       orderBy,
-      include: {
-        category: true,
-        images: true,
-        variants: { where: { isActive: true } },
-        inventory: true,
-      },
+      select: productSummarySelect,
     });
 
     let serialized = allMatches.map(serializeProduct);
@@ -291,7 +334,7 @@ catalogueRouter.get(
       },
       facets: { colors: availableColors },
     };
-    setCached(cacheKey, payload, 45_000);
+    setCached(cacheKey, payload, 60_000);
     res.json(payload);
   })
 );
@@ -302,7 +345,7 @@ catalogueRouter.get(
     const slug = String(req.params.slug);
     const cacheKey = `catalogue:detail:${slug}`;
     const cached = getCached<any>(cacheKey);
-    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
     if (cached) {
       res.json(cached);
       return;
@@ -335,7 +378,7 @@ catalogueRouter.get(
           id: { not: product.id },
         },
         take: 4,
-        include: { category: true, images: true, variants: { where: { isActive: true } }, inventory: true },
+        select: productSummarySelect,
       }),
       getProductExtraDetails(product.id),
     ]);
@@ -357,7 +400,7 @@ catalogueRouter.get(
       },
       related: related.map(serializeProduct),
     };
-    setCached(cacheKey, payload, 45_000);
+    setCached(cacheKey, payload, 60_000);
     res.json(payload);
   })
 );

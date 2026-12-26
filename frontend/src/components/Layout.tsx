@@ -34,115 +34,119 @@ export function Layout({ children }: { children: React.ReactNode }) {
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `text-xs font-medium tracking-wide transition-colors ${
-      isActive ? 'text-terracotta font-semibold' : 'text-espresso/80 hover:text-espresso'
+    `text-xs uppercase tracking-[0.08em] transition-colors pb-0.5 ${
+      isActive
+        ? 'text-gold font-semibold border-b border-gold'
+        : 'text-ivory/85 hover:text-ivory'
     }`;
 
   return (
     <div className="flex min-h-screen w-full flex-col overflow-x-hidden bg-ivory text-espresso">
       {/* 1. Announcement Bar */}
-      <div className="bg-espresso px-3 py-2 text-center text-[11px] leading-snug tracking-[0.08em] text-ivory/95 sm:text-xs sm:tracking-[0.12em]">
-        <span>Complimentary Pan-India Shipping above ₹799 • Handcrafted Boutique Hair Accessories</span>
+      <div className="border-b border-rose/50 bg-sand px-3 py-1.5 text-center text-[11px] font-medium leading-snug tracking-[0.06em] text-espresso sm:text-xs sm:tracking-[0.1em]">
+        <span>Complimentary Pan-India Shipping above ₹799 • Handcrafted Anti-Tarnish & Boutique Accessories</span>
       </div>
 
-      {/* 2. Sticky Header: Top Navbar + Search Bar directly below */}
-      <header className="sticky top-0 z-40 border-b border-espresso/10 bg-ivory/95 backdrop-blur-md">
-        {/* Top Navbar: Left (Bag + Desktop Links) | Center (Official Maroon Brand Logo) | Right (Login/Register + Sidebar Toggle) */}
-        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2 sm:px-6 lg:px-8">
-          {/* Left Zone */}
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Shopping bag"
-              className="relative flex h-9 items-center gap-1.5 rounded-full border border-espresso/15 bg-white px-2.5 text-xs font-medium text-espresso transition hover:border-terracotta sm:px-3.5"
-            >
-              <ShoppingBag className="h-4 w-4 shrink-0" />
-              <span className="hidden sm:inline">Bag</span>
-              <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-terracotta px-1 text-[10px] font-semibold text-ivory">
-                {cart?.summary.itemCount || 0}
-              </span>
-            </button>
+      {/* 2. Sticky Header: Dark Lavender Navbar + Soft Lavender Search Bar */}
+      <header className="sticky top-0 z-40 shadow-sm">
+        {/* Top Navbar: Dark Lavender bar with crisp white controls & centered gold logo */}
+        <div className="bg-espresso text-ivory">
+          <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 py-2.5 sm:px-6 lg:px-8">
+            {/* Left Zone */}
+            <div className="flex items-center gap-5">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Shopping bag"
+                className="relative flex h-9 items-center gap-1.5 rounded-full border border-ivory/25 bg-white/10 px-2.5 text-xs font-medium text-ivory transition hover:bg-white/20 sm:px-3.5"
+              >
+                <ShoppingBag className="h-4 w-4 shrink-0" />
+                <span className="hidden sm:inline">Bag</span>
+                <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-ivory px-1 text-[10px] font-bold text-espresso">
+                  {cart?.summary.itemCount || 0}
+                </span>
+              </button>
 
-            <nav className="hidden items-center gap-5 lg:flex">
-              <NavLink
-                to="/shop"
-                onMouseEnter={() => { import('../pages/ShopPage').catch(() => {}); }}
-                className={navLinkClass}
-              >
-                Shop
-              </NavLink>
-              <NavLink
-                to="/collections"
-                onMouseEnter={() => { import('../pages/StaticPages').catch(() => {}); }}
-                className={navLinkClass}
-              >
-                Collections
-              </NavLink>
-              <NavLink
-                to="/customise"
-                onMouseEnter={() => { import('../pages/CustomisePage').catch(() => {}); }}
-                className={navLinkClass}
-              >
-                Customise
-              </NavLink>
-            </nav>
-          </div>
+              <nav className="hidden items-center gap-5 lg:flex">
+                <NavLink
+                  to="/shop"
+                  onMouseEnter={() => { import('../pages/ShopPage').catch(() => {}); }}
+                  className={navLinkClass}
+                >
+                  Shop
+                </NavLink>
+                <NavLink
+                  to="/collections"
+                  onMouseEnter={() => { import('../pages/StaticPages').catch(() => {}); }}
+                  className={navLinkClass}
+                >
+                  Collections
+                </NavLink>
+                <NavLink
+                  to="/customise"
+                  onMouseEnter={() => { import('../pages/CustomisePage').catch(() => {}); }}
+                  className={navLinkClass}
+                >
+                  Customise
+                </NavLink>
+              </nav>
+            </div>
 
-          {/* Center Zone: Brand Logo */}
-          <div className="flex justify-center">
-            <Link to="/" className="flex items-center">
-              <img
-                src="/images/rooproom-logo-gold.png"
-                alt="RoopRoom — Make Room for Your Roop."
-                className="h-9 w-auto max-w-[155px] object-contain sm:h-11 sm:max-w-[215px]"
-              />
-            </Link>
-          </div>
-
-          {/* Right Zone: Login/Register Icon + Sidebar Toggle */}
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
-            {user?.isAdmin ? (
-              <Link
-                to="/admin"
-                className="hidden items-center gap-1 rounded-full border border-terracotta/40 bg-sand/70 px-2.5 py-1 text-[11px] font-medium text-espresso transition hover:bg-terracotta hover:text-ivory md:inline-flex"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Admin
+            {/* Center Zone: Brand Logo */}
+            <div className="flex justify-center">
+              <Link to="/" className="flex items-center">
+                <img
+                  src="/images/rooproom-logo-gold.png"
+                  alt="RoopRoom — Make Room for Your Roop."
+                  className="h-9 w-auto max-w-[155px] object-contain sm:h-11 sm:max-w-[215px]"
+                />
               </Link>
-            ) : null}
+            </div>
 
-            <Link
-              to={user ? '/account?tab=wishlist' : '/login'}
-              aria-label="Wishlist"
-              className="hidden h-9 w-9 items-center justify-center rounded-full text-espresso/80 transition hover:bg-sand/70 sm:flex"
-            >
-              <Heart className="h-4 w-4" />
-            </Link>
+            {/* Right Zone: Login/Register Icon + Sidebar Toggle */}
+            <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+              {user?.isAdmin ? (
+                <Link
+                  to="/admin"
+                  className="hidden items-center gap-1 rounded-full border border-gold/50 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-ivory transition hover:bg-gold hover:text-espresso md:inline-flex"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Admin
+                </Link>
+              ) : null}
 
-            <Link
-              to={user ? '/account' : '/login'}
-              aria-label={user ? 'My Account' : 'Login or Register'}
-              title={user ? `Account (${user.name})` : 'Login / Register'}
-              className="flex h-9 items-center gap-1.5 rounded-full border border-espresso/15 bg-white px-2.5 text-xs font-medium text-espresso transition hover:border-terracotta sm:px-3"
-            >
-              {user ? <User className="h-4 w-4 shrink-0" /> : <LogIn className="h-4 w-4 shrink-0" />}
-              <span className="hidden md:inline">{user ? 'Account' : 'Login / Register'}</span>
-            </Link>
+              <Link
+                to={user ? '/account?tab=wishlist' : '/login'}
+                aria-label="Wishlist"
+                className="hidden h-9 w-9 items-center justify-center rounded-full text-ivory/90 transition hover:bg-white/15 sm:flex"
+              >
+                <Heart className="h-4 w-4" />
+              </Link>
 
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation sidebar"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-espresso/15 bg-white text-espresso transition hover:border-terracotta"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
+              <Link
+                to={user ? '/account' : '/login'}
+                aria-label={user ? 'My Account' : 'Login or Register'}
+                title={user ? `Account (${user.name})` : 'Login / Register'}
+                className="flex h-9 items-center gap-1.5 rounded-full bg-ivory px-2.5 text-xs font-medium text-espresso transition hover:bg-rose sm:px-3.5"
+              >
+                {user ? <User className="h-4 w-4 shrink-0" /> : <LogIn className="h-4 w-4 shrink-0" />}
+                <span className="hidden md:inline">{user ? 'Account' : 'Login / Register'}</span>
+              </Link>
+
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open navigation sidebar"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-ivory/25 bg-white/10 text-ivory transition hover:bg-white/20"
+              >
+                <Menu className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Search Bar directly below Navbar */}
-        <div className="border-t border-espresso/10 bg-sand/35 px-3 py-2 sm:px-6 lg:px-8">
+        <div className="border-b border-rose/60 bg-sand/95 px-3 py-2 backdrop-blur-md sm:px-6 lg:px-8">
           <form onSubmit={handleSearchSubmit} className="mx-auto flex max-w-3xl items-center gap-2">
             <div className="relative flex-1 min-w-0">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-espresso/45" />
@@ -150,7 +154,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search scrunchies, pearl hair pins, claw clips, gift sets..."
+                placeholder="Search earrings, scrunchies, rings, hair pins, gift sets..."
                 className="w-full min-w-0 rounded-full border border-espresso/15 bg-white py-1.5 pl-9 pr-4 text-xs text-espresso placeholder:text-espresso/45 focus:border-terracotta focus:outline-none focus:ring-1 focus:ring-terracotta sm:py-2 sm:text-sm"
               />
             </div>
@@ -170,11 +174,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 bg-espresso/40 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
           <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-ivory p-6 shadow-2xl">
             <div className="flex items-center justify-between border-b border-espresso/10 pb-4">
-              <Link to="/" onClick={() => setSidebarOpen(false)} className="flex items-center">
+              <Link
+                to="/"
+                onClick={() => setSidebarOpen(false)}
+                className="flex items-center rounded-lg bg-espresso px-3 py-1.5 shadow-sm"
+              >
                 <img
                   src="/images/rooproom-logo-gold.png"
                   alt="RoopRoom"
-                  className="h-9 w-auto max-w-[180px] object-contain"
+                  className="h-8 w-auto max-w-[165px] object-contain"
                 />
               </Link>
               <button
@@ -255,18 +263,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="min-w-0 flex-1">{children}</main>
 
       {/* Footer */}
-      <footer className="mt-16 border-t border-espresso/10 bg-sand/70">
+      <footer className="mt-16 border-t border-rose/60 bg-sand">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:gap-10 lg:px-8 lg:py-14">
           <div>
-            <Link to="/" className="inline-block">
+            <Link to="/" className="inline-flex rounded-xl bg-espresso px-4 py-2.5 shadow-sm ring-1 ring-gold/30">
               <img
                 src="/images/rooproom-logo-gold.png"
                 alt="RoopRoom — Make Room for Your Roop."
-                className="h-12 w-auto max-w-[235px] object-contain"
+                className="h-10 w-auto max-w-[205px] object-contain"
               />
             </Link>
-            <p className="mt-4 text-sm leading-relaxed text-espresso/75">
-              Contemporary women's hair accessories woven with Indian heritage motifs, warm textures, and everyday comfort.
+            <p className="mt-4 text-sm leading-relaxed text-espresso/80">
+              Contemporary women's hair & lifestyle accessories blending timeless Indian elegance, warm gold finishes, and everyday comfort.
             </p>
           </div>
 
@@ -297,16 +305,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <p className="mt-4 text-sm text-espresso/80">Jaipur Studio • Pan-India Delivery</p>
             <p className="mt-1 text-sm text-espresso/75">care@rooproom.com</p>
             <div className="mt-4 flex flex-wrap gap-3 text-xs font-medium">
-              <a href="https://instagram.com" target="_blank" rel="noreferrer" className="rounded-full border border-espresso/20 px-3.5 py-1.5 hover:bg-espresso hover:text-ivory">
+              <a href="https://instagram.com" target="_blank" rel="noreferrer" className="rounded-full border border-espresso/15 bg-white px-4 py-1.5 text-espresso shadow-sm transition hover:bg-espresso hover:text-ivory">
                 Instagram
               </a>
-              <a href="https://facebook.com" target="_blank" rel="noreferrer" className="rounded-full border border-espresso/20 px-3.5 py-1.5 hover:bg-espresso hover:text-ivory">
+              <a href="https://facebook.com" target="_blank" rel="noreferrer" className="rounded-full border border-espresso/15 bg-white px-4 py-1.5 text-espresso shadow-sm transition hover:bg-espresso hover:text-ivory">
                 Facebook
               </a>
             </div>
           </div>
         </div>
-        <div className="border-t border-espresso/10 px-4 py-5 text-center text-xs text-espresso/60">
+        <div className="border-t border-rose/50 bg-espresso px-4 py-4 text-center text-xs text-ivory/85">
           © {new Date().getFullYear()} ROOPROOM. Style that feels like you.
         </div>
       </footer>

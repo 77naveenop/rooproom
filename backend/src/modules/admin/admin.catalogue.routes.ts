@@ -17,6 +17,10 @@ import {
   getProductExtraDetailsMap,
   saveProductExtraDetails,
 } from '../../common/productDetails';
+import {
+  latestCategoryProductQuery,
+  resolveCategoryImage,
+} from '../catalogue/catalogue.routes';
 
 export const adminCatalogueRouter = Router();
 
@@ -765,10 +769,17 @@ adminCatalogueRouter.get(
       res.json(cached);
       return;
     }
-    const categories = await prisma.category.findMany({
+    const rawCategories = await prisma.category.findMany({
       orderBy: { sortOrder: 'asc' },
-      include: { _count: { select: { products: true } } },
+      include: {
+        _count: { select: { products: true } },
+        products: latestCategoryProductQuery(true),
+      },
     });
+    const categories = rawCategories.map(({ products, ...c }) => ({
+      ...c,
+      imageUrl: resolveCategoryImage(products, c.imageUrl),
+    }));
     const payload = { categories };
     setCached(cacheKey, payload, 30_000);
     res.json(payload);

@@ -343,4 +343,71 @@ describe('ROOPROOM E-Commerce & Omnichannel Integration Suite', () => {
     expect(deletedProd.status).toBe(200);
     expect(deletedProd.body.deleted).toBe(true);
   });
+
+  it('uses the latest product image for category pictures on storefront and admin', async () => {
+    const uniqueSuffix = Date.now();
+    const olderSku = `RR-CAT-OLD-${uniqueSuffix}`;
+    const newerSku = `RR-CAT-NEW-${uniqueSuffix}`;
+    const categoryName = `CatImg-${uniqueSuffix}`;
+
+    const olderImg = 'https://example.com/older-product.jpg';
+    const newerImg = 'https://example.com/newer-product.jpg';
+
+    const olderProd = await request(app)
+      .post('/api/v1/admin/products')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sku: olderSku,
+        name: 'Older Ring',
+        slug: olderSku.toLowerCase(),
+        description: 'Older product in category',
+        categoryName,
+        baseCostPrice: 50,
+        sellingPrice: 199,
+        imageUrls: [olderImg],
+        initialStock: 2,
+      });
+    expect(olderProd.status).toBe(201);
+
+    const newerProd = await request(app)
+      .post('/api/v1/admin/products')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        sku: newerSku,
+        name: 'Newer Ring',
+        slug: newerSku.toLowerCase(),
+        description: 'Latest product in category',
+        categoryName,
+        baseCostPrice: 60,
+        sellingPrice: 249,
+        imageUrls: [newerImg],
+        initialStock: 2,
+      });
+    expect(newerProd.status).toBe(201);
+
+    const [catRes, homeRes, adminCatRes] = await Promise.all([
+      request(app).get('/api/v1/catalogue/categories'),
+      request(app).get('/api/v1/catalogue/home'),
+      request(app).get('/api/v1/admin/categories').set('Authorization', `Bearer ${adminToken}`),
+    ]);
+
+    expect(catRes.status).toBe(200);
+    expect(homeRes.status).toBe(200);
+    expect(adminCatRes.status).toBe(200);
+
+    const storeCat = catRes.body.categories.find((c: any) => c.name === categoryName);
+    const homeCat = homeRes.body.categories.find((c: any) => c.name === categoryName);
+    const adminCat = adminCatRes.body.categories.find((c: any) => c.name === categoryName);
+
+    expect(storeCat?.imageUrl).toBe(newerImg);
+    expect(homeCat?.imageUrl).toBe(newerImg);
+    expect(adminCat?.imageUrl).toBe(newerImg);
+
+    await request(app)
+      .delete(`/api/v1/admin/products/${olderProd.body.product.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    await request(app)
+      .delete(`/api/v1/admin/products/${newerProd.body.product.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+  });
 });

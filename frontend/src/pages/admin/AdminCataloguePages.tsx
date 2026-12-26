@@ -208,6 +208,7 @@ export function AdminProductsPage() {
   const invalidateProductViews = () => {
     refetch();
     queryClient.invalidateQueries({ queryKey: ['admin-categories'] });
+    queryClient.invalidateQueries({ queryKey: ['collections-categories'] });
     queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] });
     queryClient.invalidateQueries({ queryKey: ['catalogue-home'] });
     queryClient.invalidateQueries({ queryKey: ['shop-products'] });

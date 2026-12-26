@@ -141,6 +141,61 @@ const productSummarySelect = {
   },
 };
 
+const nonPlaceholderImageWhere = {
+  AND: [{ url: { not: '' } }, { url: { not: '/images/placeholder.svg' } }],
+};
+
+export function latestCategoryProductQuery(includeDrafts = false) {
+  return {
+    where: {
+      status: includeDrafts ? ({ not: 'ARCHIVED' } as const) : ('ACTIVE' as const),
+      images: { some: nonPlaceholderImageWhere },
+    },
+    orderBy: { createdAt: 'desc' as const },
+    take: 1,
+    select: {
+      images: {
+        where: nonPlaceholderImageWhere,
+        orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+        take: 1,
+        select: { url: true },
+      },
+    },
+  };
+}
+
+export function resolveCategoryImage(
+  products: Array<{ images: Array<{ url: string }> }> | undefined,
+  fallbackUrl: string | null
+) {
+  return products?.[0]?.images?.[0]?.url || fallbackUrl;
+}
+
+async function fetchActiveCategories() {
+  const categories = await prisma.category.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      description: true,
+      imageUrl: true,
+      _count: { select: { products: { where: { status: 'ACTIVE' } } } },
+      products: latestCategoryProductQuery(false),
+    },
+  });
+
+  return categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    description: c.description,
+    imageUrl: resolveCategoryImage(c.products, c.imageUrl),
+    productCount: c._count.products,
+  }));
+}
+
 catalogueRouter.get(
   '/home',
   asyncHandler(async (_req, res) => {
@@ -153,18 +208,7 @@ catalogueRouter.get(
     }
 
     const [categories, activeProducts] = await Promise.all([
-      prisma.category.findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: 'asc' },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          description: true,
-          imageUrl: true,
-          _count: { select: { products: { where: { status: 'ACTIVE' } } } },
-        },
-      }),
+      fetchActiveCategories(),
       prisma.product.findMany({
         where: { status: 'ACTIVE' },
         orderBy: { createdAt: 'desc' },
@@ -184,14 +228,7 @@ catalogueRouter.get(
     const bestSellers = bestSellersRaw.length > 0 ? bestSellersRaw : featured;
 
     const payload = {
-      categories: categories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        slug: c.slug,
-        description: c.description,
-        imageUrl: c.imageUrl,
-        productCount: c._count.products,
-      })),
+      categories,
       newArrivals: newArrivals.map(serializeProduct),
       bestSellers: bestSellers.map(serializeProduct),
       featured: featured.map(serializeProduct),
@@ -212,28 +249,8 @@ catalogueRouter.get(
       return;
     }
 
-    const categories = await prisma.category.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        imageUrl: true,
-        _count: { select: { products: { where: { status: 'ACTIVE' } } } },
-      },
-    });
-    const payload = {
-      categories: categories.map((c) => ({
-        id: c.id,
-        name: c.name,
-        slug: c.slug,
-        description: c.description,
-        imageUrl: c.imageUrl,
-        productCount: c._count.products,
-      })),
-    };
+    const categories = await fetchActiveCategories();
+    const payload = { categories };
     setCached(cacheKey, payload, 60_000);
     res.json(payload);
   })
